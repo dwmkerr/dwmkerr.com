@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constellations of Meaning</title>
+<style>
+  :root {
+    --bg: #faf9f6;
+    --ink: #24292f;
+    --muted: #6e7681;
+    --faint: #d8d5cd;
+    --accent: #1a7f37;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+  #galaxy {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+  #arrows {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  #arrows path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.45s ease-out, opacity 0.6s ease;
+  }
+  #arrows path.old { opacity: 0 !important; }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 16px 64px;
+    pointer-events: none;
+  }
+  header {
+    text-align: center;
+  }
+  header h1 {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+  }
+  header p {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* top band: sentence */
+  #sentence {
+    display: flex;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: clamp(16px, 2.6vw, 24px);
+    margin-top: 30px;
+  }
+  .w {
+    color: var(--muted);
+    opacity: 0.45;
+    padding: 2px 4px;
+    border-bottom: 2px solid transparent;
+    transition: color 0.3s, opacity 0.3s, border-color 0.3s;
+    white-space: nowrap;
+  }
+  .w.done { color: var(--ink); opacity: 1; }
+  .w.now {
+    color: var(--ink);
+    opacity: 1;
+    border-bottom-color: var(--accent);
+  }
+
+  /* middle band: model box */
+  #model {
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    background: rgba(250, 249, 246, 0.62);
+    /* fixed width so arrow endpoints never shift when blocks are added */
+    width: min(640px, 92vw);
+    min-height: 96px;
+    padding: 10px 16px 14px;
+    transition: box-shadow 0.25s;
+  }
+  #model.pulse { box-shadow: 0 0 0 3px rgba(26, 127, 55, 0.18); }
+  #model .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  #blocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 26px;
+    max-width: 600px;
+  }
+  .blk {
+    font-family: var(--mono);
+    font-size: 12px;
+    border: 1px solid var(--ink);
+    border-radius: 5px;
+    padding: 2px 7px;
+    background: var(--bg);
+    animation: drop 0.4s ease-out;
+  }
+  .blk.gen { border-color: var(--accent); color: var(--accent); }
+  @keyframes drop {
+    from { transform: translateY(-14px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+
+  /* bottom band: generation */
+  #genband {
+    display: flex;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: clamp(16px, 2.6vw, 24px);
+    min-height: 40px;
+    align-items: baseline;
+  }
+  #genlabel {
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .gw {
+    color: var(--accent);
+    animation: drop 0.4s ease-out;
+    white-space: nowrap;
+  }
+  .gw.now { border-bottom: 2px solid var(--accent); }
+
+  #caption {
+    min-height: 34px;
+    max-width: 560px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 10px;
+    transition: opacity 0.3s;
+  }
+  #caption strong { color: var(--ink); font-weight: 600; }
+
+  #controls {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    z-index: 5;
+  }
+  #controls button {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 16px;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  #controls button:hover { background: #f0eee8; }
+  #controls button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  #foot {
+    position: fixed;
+    bottom: 18px;
+    right: 16px;
+    font-size: 10px;
+    color: var(--muted);
+    z-index: 5;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+<canvas id="galaxy"></canvas>
+<svg id="arrows">
+  <defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0,0 L8,4 L0,8 z" fill="#1a7f37"></path>
+    </marker>
+  </defs>
+</svg>
+
+<div id="stage">
+  <header>
+    <h1>Constellations of Meaning</h1>
+    <p>Each word wakes a region of the network. Earlier words decide which one matters.</p>
+  </header>
+
+  <div id="sentence"></div>
+
+  <div id="model">
+    <div class="label">model &middot; context so far</div>
+    <div id="blocks"></div>
+  </div>
+
+  <div id="genband"><span id="genlabel">output</span></div>
+
+  <div id="caption"></div>
+</div>
+
+<div id="controls">
+  <button id="btnPlay" class="primary">Play</button>
+  <button id="btnStep">Step</button>
+  <button id="btnReset">Reset</button>
+</div>
+<div id="foot">attention strengths illustrative</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- data ----------
+  var INPUT = ["The", "prisoner", "was", "finally", "set", "free"];
+  var OUTPUT = ["after", "ten", "years", "inside."];
+
+  var CLUSTERS = {
+    liberty: {
+      cx: 0.15, cy: 0.36, sx: 0.085, sy: 0.11,
+      words: ["freedom", "release", "escape", "liberty", "parole", "unchained",
+              "pardon", "emancipated", "acquitted", "amnesty", "liberated", "untethered"]
+    },
+    price: {
+      cx: 0.86, cy: 0.44, sx: 0.075, sy: 0.11,
+      words: ["gratis", "$0", "no-cost", "discount", "bargain", "complimentary",
+              "refund", "cheap", "giveaway", "clearance", "voucher"]
+    },
+    prison: {
+      cx: 0.22, cy: 0.80, sx: 0.085, sy: 0.085,
+      words: ["prison", "cell", "inmate", "warden", "sentence", "bars",
+              "jail", "guard", "lockup", "custody"]
+    },
+    time: {
+      cx: 0.80, cy: 0.17, sx: 0.085, sy: 0.075,
+      words: ["years", "decade", "finally", "moment", "awaited",
+              "eventually", "era", "someday", "overdue"]
+    },
+    numbers: {
+      cx: 0.64, cy: 0.86, sx: 0.065, sy: 0.055,
+      words: ["ten", "seven", "dozen", "hundred", "twice", "count"]
+    },
+    placement: {
+      cx: 0.38, cy: 0.11, sx: 0.065, sy: 0.055,
+      words: ["set", "placed", "put", "laid", "ready", "fixed"]
+    }
+  };
+
+  var FILLER = ("the of and to in is it he she they we you this that with from " +
+    "on at by for as but or not all one out up down over under about after before " +
+    "again against between into through during above below off then once here there " +
+    "when where why how any both each few more most other some such only own same so " +
+    "than too very can will just now door window table river cloud stone paper light " +
+    "dark warm cold bread water music silence road bridge garden letter voice hand " +
+    "eye city field forest harbor engine signal thread pattern circle square north " +
+    "south east west morning evening winter summer quiet loud small large near far " +
+    "open closed begin end first last young old new ancient memory dream story truth " +
+    "question answer reason chance measure weight colour shape sound breath walk run " +
+    "stand sit speak listen write read think know feel look turn hold carry bring " +
+    "give take find lose keep leave stay move rest work play rain snow wind fire " +
+    "earth sky sea star moon sun hill valley path gate wall roof floor").split(/\s+/);
+
+  // steps: one per word processed
+  // attends: indices into the processed-so-far list (0 = first word), w = strength
+  // consts: constellations to light, with strength
+  var STEPS = [
+    { text: "The", out: false, attends: [], consts: [],
+      cap: "The sentence is read one word at a time." },
+    { text: "prisoner", out: false, attends: [{ i: 0, w: 0.35 }],
+      consts: [{ c: "prison", s: 0.9 }],
+      cap: "<strong>prisoner</strong> wakes its region of meaning." },
+    { text: "was", out: false, attends: [{ i: 0, w: 0.2 }, { i: 1, w: 0.5 }],
+      consts: [],
+      cap: "Every word looks back at the words before it." },
+    { text: "finally", out: false, attends: [{ i: 1, w: 0.4 }, { i: 2, w: 0.3 }],
+      consts: [{ c: "time", s: 0.7 }],
+      cap: "<strong>finally</strong> hints that something long awaited is coming." },
+    { text: "set", out: false, attends: [{ i: 1, w: 0.5 }, { i: 2, w: 0.3 }, { i: 3, w: 0.4 }],
+      consts: [{ c: "placement", s: 0.5 }],
+      cap: "<strong>set</strong> on its own could mean many things." },
+    { text: "free", out: false,
+      attends: [{ i: 0, w: 0.1 }, { i: 1, w: 1.0 }, { i: 2, w: 0.15 }, { i: 3, w: 0.4 }, { i: 4, w: 0.9 }],
+      consts: [{ c: "liberty", s: 1.0 }, { c: "price", s: 0.3 }],
+      cap: "<strong>free</strong> lights two constellations. Strong attention to <strong>prisoner</strong> and <strong>set</strong> picks liberty, not price." },
+    { text: "after", out: true, attends: [{ i: 5, w: 0.8 }, { i: 4, w: 0.4 }],
+      consts: [{ c: "time", s: 0.4 }],
+      cap: "Now the model writes, one word at a time, still looking back." },
+    { text: "ten", out: true, attends: [{ i: 6, w: 0.6 }, { i: 5, w: 0.3 }],
+      consts: [{ c: "numbers", s: 0.5 }],
+      cap: "Each new word joins the context and shapes the next." },
+    { text: "years", out: true, attends: [{ i: 7, w: 0.9 }, { i: 6, w: 0.5 }],
+      consts: [{ c: "time", s: 0.9 }],
+      cap: "Each new word joins the context and shapes the next." },
+    { text: "inside.", out: true, attends: [{ i: 1, w: 0.8 }, { i: 5, w: 0.5 }, { i: 8, w: 0.4 }],
+      consts: [{ c: "prison", s: 0.8 }],
+      cap: "The whole continuation agrees with the liberty reading." }
+  ];
+
+  // ---------- galaxy ----------
+  var canvas = document.getElementById("galaxy");
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0, DPR = 1;
+
+  var nodes = [];        // {word, x, y, z, amp, phase, speedX, speedY, cluster}
+  var edges = [];        // [a, b] k-nearest hairlines
+  var chains = {};       // cluster -> ordered [a,b] constellation edges
+  var active = [];       // {cluster, strength, t0, persistent}
+  var tethers = [];      // {x, y, cluster, strength, t0, persistent}
+
+  function mulberry(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = mulberry(20261014);
+
+  function gauss() { return (rnd() + rnd() + rnd()) / 1.5 - 1; }
+
+  function buildGalaxy() {
+    nodes = [];
+    var name, cl, i, w;
+    for (name in CLUSTERS) {
+      cl = CLUSTERS[name];
+      cl.members = [];
+      for (i = 0; i < cl.words.length; i++) {
+        cl.members.push(nodes.length);
+        nodes.push({
+          word: cl.words[i],
+          x: Math.min(0.97, Math.max(0.03, cl.cx + gauss() * cl.sx)),
+          y: Math.min(0.95, Math.max(0.05, cl.cy + gauss() * cl.sy)),
+          z: 0.15 + rnd() * 0.55,
+          amp: 0.0015 + rnd() * 0.002,
+          phase: rnd() * Math.PI * 2,
+          speedX: 0.08 + rnd() * 0.1,
+          speedY: 0.06 + rnd() * 0.1,
+          cluster: name
+        });
+      }
+    }
+    for (i = 0; i < FILLER.length; i++) {
+      w = FILLER[i];
+      nodes.push({
+        word: w,
+        x: 0.02 + rnd() * 0.96,
+        y: 0.03 + rnd() * 0.94,
+        z: 0.35 + rnd() * 0.65,
+        amp: 0.0015 + rnd() * 0.002,
+        phase: rnd() * Math.PI * 2,
+        speedX: 0.08 + rnd() * 0.1,
+        speedY: 0.06 + rnd() * 0.1,
+        cluster: null
+      });
+    }
+
+    // k-nearest hairline edges (aspect ~16:9 corrected)
+    var K = 3, seen = {}, j, d2, dx, dy, best, key;
+    edges = [];
+    for (i = 0; i < nodes.length; i++) {
+      best = [];
+      for (j = 0; j < nodes.length; j++) {
+        if (j === i) continue;
+        dx = (nodes[i].x - nodes[j].x) * 1.7;
+        dy = nodes[i].y - nodes[j].y;
+        d2 = dx * dx + dy * dy;
+        best.push([d2, j]);
+      }
+      best.sort(function (a, b) { return a[0] - b[0]; });
+      for (j = 0; j < K; j++) {
+        key = Math.min(i, best[j][1]) + "-" + Math.max(i, best[j][1]);
+        if (!seen[key]) { seen[key] = true; edges.push([i, best[j][1]]); }
+      }
+    }
+
+    // constellation chains: greedy nearest-neighbour walk through each cluster
+    chains = {};
+    for (name in CLUSTERS) {
+      cl = CLUSTERS[name];
+      var left = cl.members.slice(1);
+      var cur = cl.members[0];
+      var chain = [];
+      while (left.length) {
+        var bi = 0, bd = Infinity;
+        for (j = 0; j < left.length; j++) {
+          dx = (nodes[cur].x - nodes[left[j]].x) * 1.7;
+          dy = nodes[cur].y - nodes[left[j]].y;
+          d2 = dx * dx + dy * dy;
+          if (d2 < bd) { bd = d2; bi = j; }
+        }
+        chain.push([cur, left[bi]]);
+        cur = left[bi];
+        left.splice(bi, 1);
+      }
+      // close one strut back to the start, star-sign style
+      if (cl.members.length > 3) chain.push([cur, cl.members[0]]);
+      chains[name] = chain;
+    }
+  }
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var svg = document.getElementById("arrows");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+  }
+
+  function npos(n, t) {
+    if (reduceMotion) return [n.x * W, n.y * H];
+    return [
+      (n.x + Math.sin(t * n.speedX + n.phase) * n.amp) * W,
+      (n.y + Math.cos(t * n.speedY + n.phase * 1.7) * n.amp) * H
+    ];
+  }
+
+  // envelope: fade in, hold through the trace, slow fade
+  function envelope(age, holdDur, persistent) {
+    if (age < 0) return 0;
+    var up = Math.min(1, age / 0.35);
+    if (persistent) return up * 0.85;
+    if (age < holdDur) return up;
+    var dn = Math.exp(-(age - holdDur) / 2.6);
+    return up * dn;
+  }
+
+  function draw(nowMs) {
+    var t = nowMs / 1000;
+    ctx.clearRect(0, 0, W, H);
+
+    var i, n, p, a, b, pa, pb;
+
+    // hairline network: the faint web of all meanings
+    ctx.strokeStyle = "rgba(36,41,47,0.04)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (i = 0; i < edges.length; i++) {
+      pa = npos(nodes[edges[i][0]], t);
+      pb = npos(nodes[edges[i][1]], t);
+      ctx.moveTo(pa[0], pa[1]);
+      ctx.lineTo(pb[0], pb[1]);
+    }
+    ctx.stroke();
+
+    // word particles, fainter with depth
+    for (i = 0; i < nodes.length; i++) {
+      n = nodes[i];
+      p = npos(n, t);
+      var size = 7 + (1 - n.z) * 5;
+      ctx.font = "400 " + size.toFixed(1) + "px " + "ui-monospace, 'SF Mono', Menlo, monospace";
+      ctx.fillStyle = "rgba(36,41,47," + (0.07 + (1 - n.z) * 0.13).toFixed(3) + ")";
+      ctx.fillText(n.word, p[0], p[1]);
+    }
+
+    // active constellations: edges brighten and trace sequentially
+    var now = nowMs;
+    for (i = active.length - 1; i >= 0; i--) {
+      a = active[i];
+      var chain = chains[a.cluster];
+      var traceDur = chain.length * 0.13 + 0.3;
+      var age = (now - a.t0) / 1000;
+      var env = envelope(age, traceDur + 1.6, a.persistent);
+      if (!a.persistent && age > traceDur + 10) { active.splice(i, 1); continue; }
+      if (env <= 0.01) continue;
+
+      var cl = CLUSTERS[a.cluster];
+      var j, k;
+
+      // star-sign lines, drawn in order
+      for (j = 0; j < chain.length; j++) {
+        var start = j * 0.13;
+        var prog = reduceMotion || a.persistent ? 1 : Math.min(1, Math.max(0, (age - start) / 0.22));
+        if (prog <= 0) continue;
+        pa = npos(nodes[chain[j][0]], t);
+        pb = npos(nodes[chain[j][1]], t);
+        var ex = pa[0] + (pb[0] - pa[0]) * prog;
+        var ey = pa[1] + (pb[1] - pa[1]) * prog;
+        ctx.strokeStyle = "rgba(36,41,47," + (0.55 * a.strength * env).toFixed(3) + ")";
+        ctx.lineWidth = 0.6 + 0.7 * a.strength;
+        ctx.beginPath();
+        ctx.moveTo(pa[0], pa[1]);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        // a tiny star at each reached joint
+        if (prog === 1) {
+          ctx.fillStyle = "rgba(36,41,47," + (0.5 * a.strength * env).toFixed(3) + ")";
+          ctx.beginPath();
+          ctx.arc(pb[0], pb[1], 1.1 + a.strength, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // the cluster's words brighten
+      for (k = 0; k < cl.members.length; k++) {
+        n = nodes[cl.members[k]];
+        p = npos(n, t);
+        var sz = 8 + (1 - n.z) * 5;
+        ctx.font = "600 " + sz.toFixed(1) + "px " + "ui-monospace, 'SF Mono', Menlo, monospace";
+        ctx.fillStyle = "rgba(36,41,47," + (0.62 * a.strength * env).toFixed(3) + ")";
+        ctx.fillText(n.word, p[0], p[1]);
+      }
+    }
+
+    // tethers: incredibly faint lines from the processed word into the galaxy
+    for (i = tethers.length - 1; i >= 0; i--) {
+      var th = tethers[i];
+      var tage = (now - th.t0) / 1000;
+      var tenv = envelope(tage, 1.6, th.persistent);
+      if (!th.persistent && tage > 8) { tethers.splice(i, 1); continue; }
+      if (tenv <= 0.01) continue;
+      var mem = CLUSTERS[th.cluster].members;
+      ctx.strokeStyle = "rgba(36,41,47," + (0.07 * th.strength * tenv).toFixed(3) + ")";
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      for (var m = 0; m < mem.length; m += 3) {
+        p = npos(nodes[mem[m]], t);
+        ctx.moveTo(th.x, th.y);
+        ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  // ---------- bands / stepping ----------
+  var sentenceEl = document.getElementById("sentence");
+  var blocksEl = document.getElementById("blocks");
+  var genbandEl = document.getElementById("genband");
+  var captionEl = document.getElementById("caption");
+  var modelEl = document.getElementById("model");
+  var svg = document.getElementById("arrows");
+
+  var wordEls = [];      // one element per processed step, in order (sentence spans then output spans)
+  var stepIdx = -1;      // last applied step
+  var playing = false;
+  var timer = null;
+
+  function buildSentence() {
+    sentenceEl.innerHTML = "";
+    wordEls = [];
+    for (var i = 0; i < INPUT.length; i++) {
+      var s = document.createElement("span");
+      s.className = "w";
+      s.textContent = INPUT[i];
+      sentenceEl.appendChild(s);
+      wordEls.push(s);
+    }
+  }
+
+  function clearArrows() {
+    var kids = Array.prototype.slice.call(svg.children);
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i].tagName === "path") svg.removeChild(kids[i]);
+    }
+  }
+
+  function fadeOldArrows() {
+    var ps = svg.children;
+    for (var i = 0; i < ps.length; i++) {
+      if (ps[i].tagName === "path") ps[i].classList.add("old");
+    }
+    setTimeout(function () {
+      var olds = svg.querySelectorAll("path.old");
+      for (var j = 0; j < olds.length; j++) {
+        if (olds[j].parentNode === svg) svg.removeChild(olds[j]);
+      }
+    }, 700);
+  }
+
+  function rectOf(el) { return el.getBoundingClientRect(); }
+
+  function drawArrow(srcEl, tgtEl, w, instant) {
+    var sr = rectOf(srcEl), tr = rectOf(tgtEl);
+    var sameBand = Math.abs(sr.top - tr.top) < 20;
+    var sx, sy, tx, ty, d;
+    var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    if (sameBand) {
+      // arc above the sentence
+      sx = sr.left + sr.width / 2; sy = sr.top - 4;
+      tx = tr.left + tr.width / 2; ty = tr.top - 4;
+      var h = 14 + Math.abs(sx - tx) * 0.16;
+      d = "M" + sx + "," + sy + " Q" + ((sx + tx) / 2) + "," + (sy - h) + " " + tx + "," + ty;
+    } else {
+      // output word up to an earlier context block
+      sx = sr.left + sr.width / 2; sy = sr.top - 2;
+      tx = tr.left + tr.width / 2; ty = tr.bottom + 3;
+      var cxp = (sx + tx) / 2 - 36;
+      d = "M" + sx + "," + sy + " Q" + cxp + "," + ((sy + ty) / 2) + " " + tx + "," + ty;
+    }
+    path.setAttribute("d", d);
+    path.setAttribute("stroke-width", (0.8 + 2.1 * w).toFixed(2));
+    path.setAttribute("marker-end", "url(#ah)");
+    path.style.opacity = (0.3 + 0.55 * w).toFixed(2);
+    svg.appendChild(path);
+    if (!instant) {
+      var len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      // force layout so the transition fires
+      path.getBoundingClientRect();
+      path.style.strokeDashoffset = "0";
+    }
+  }
+
+  function addBlock(text, isGen) {
+    var b = document.createElement("span");
+    b.className = "blk" + (isGen ? " gen" : "");
+    b.textContent = text;
+    blocksEl.appendChild(b);
+    modelEl.classList.add("pulse");
+    setTimeout(function () { modelEl.classList.remove("pulse"); }, 350);
+    return b;
+  }
+
+  function lightConstellations(step, wordEl, instant) {
+    var r = rectOf(wordEl);
+    var ax = r.left + r.width / 2;
+    var ay = r.bottom + 2;
+    for (var i = 0; i < step.consts.length; i++) {
+      var c = step.consts[i];
+      active.push({ cluster: c.c, strength: c.s, t0: performance.now(), persistent: !!instant && step.text === "free" });
+      tethers.push({ x: ax, y: ay, cluster: c.c, strength: c.s, t0: performance.now(), persistent: !!instant && step.text === "free" });
+    }
+  }
+
+  var contextBlocks = [];  // block element per processed step
+
+  function applyStep(i, instant) {
+    var step = STEPS[i];
+    fadeOldArrows();
+
+    // word element for this step
+    var el;
+    if (!step.out) {
+      el = wordEls[i];
+      el.classList.add("now");
+      if (i > 0 && !STEPS[i - 1].out) wordEls[i - 1].classList.remove("now");
+      if (i > 0) wordEls[i - 1].classList.add("done");
+    } else {
+      // de-highlight last sentence word / previous output word
+      var prevEl = wordEls[i - 1];
+      if (prevEl) { prevEl.classList.remove("now"); prevEl.classList.add("done"); }
+      el = document.createElement("span");
+      el.className = "gw now";
+      el.textContent = step.text;
+      genbandEl.appendChild(el);
+      wordEls.push(el);
+    }
+
+    // attention arrows, backwards only
+    if (!instant || i === STEPS.length - 1) {
+      for (var a = 0; a < step.attends.length; a++) {
+        var att = step.attends[a];
+        var tgt = step.out ? contextBlocks[att.i] : wordEls[att.i];
+        if (tgt) drawArrow(el, tgt, att.w, instant);
+      }
+    }
+
+    // semantic constellations
+    if (!instant || step.text === "free") lightConstellations(step, el, instant);
+
+    // context block drops into the model
+    var blk = addBlock(step.text, step.out);
+    contextBlocks.push(blk);
+
+    // caption
+    captionEl.innerHTML = step.cap || "";
+
+    stepIdx = i;
+    if (i === STEPS.length - 1) stopPlay(true);
+  }
+
+  // ---------- controls ----------
+  var btnPlay = document.getElementById("btnPlay");
+  var btnStep = document.getElementById("btnStep");
+  var btnReset = document.getElementById("btnReset");
+
+  function stepOnce() {
+    if (stepIdx >= STEPS.length - 1) return;
+    applyStep(stepIdx + 1, reduceMotion);
+  }
+
+  function stopPlay(done) {
+    playing = false;
+    if (timer) { clearInterval(timer); timer = null; }
+    btnPlay.textContent = done && stepIdx >= STEPS.length - 1 ? "Replay" : "Play";
+  }
+
+  function startPlay() {
+    if (stepIdx >= STEPS.length - 1) { reset(); }
+    if (reduceMotion) { finishInstant(); return; }
+    playing = true;
+    btnPlay.textContent = "Pause";
+    stepOnce();
+    timer = setInterval(function () {
+      if (stepIdx >= STEPS.length - 1) { stopPlay(true); return; }
+      stepOnce();
+    }, 1900);
+  }
+
+  function reset() {
+    stopPlay(false);
+    stepIdx = -1;
+    active = [];
+    tethers = [];
+    contextBlocks = [];
+    clearArrows();
+    blocksEl.innerHTML = "";
+    genbandEl.innerHTML = '<span id="genlabel">output</span>';
+    captionEl.innerHTML = "Press Play. The sentence must decide what <strong>free</strong> means.";
+    buildSentence();
+    if (reduceMotion) finishInstant();
+  }
+
+  function finishInstant() {
+    while (stepIdx < STEPS.length - 1) applyStep(stepIdx + 1, true);
+    captionEl.innerHTML = STEPS[5].cap;
+    btnPlay.textContent = "Replay";
+  }
+
+  btnPlay.addEventListener("click", function () {
+    if (playing) stopPlay(false); else startPlay();
+  });
+  btnStep.addEventListener("click", function () {
+    if (playing) stopPlay(false);
+    if (stepIdx >= STEPS.length - 1) reset();
+    else stepOnce();
+  });
+  btnReset.addEventListener("click", reset);
+
+  window.addEventListener("resize", function () {
+    resize();
+    clearArrows();
+  });
+
+  // ---------- boot ----------
+  resize();
+  buildGalaxy();
+  reset();
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

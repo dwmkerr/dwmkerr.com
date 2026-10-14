@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set Free</title>
+<style>
+  :root {
+    --bg: #faf9f6;
+    --ink: #24292f;
+    --muted: #6e7681;
+    --faint: #d8d5cd;
+    --accent: #1a7f37;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+  #galaxy {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 52% 46% at 50% 48%, rgba(250,249,246,0.62), rgba(250,249,246,0) 72%);
+  }
+  #arrows {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 4;
+    pointer-events: none;
+  }
+  .stage {
+    position: relative;
+    z-index: 3;
+    max-width: 760px;
+    margin: 0 auto;
+    height: 100svh;
+    padding: 28px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+  .controls { display: flex; gap: 8px; }
+  .controls button {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--faint);
+    border-radius: 6px;
+    padding: 4px 14px;
+    cursor: pointer;
+  }
+  .controls button:hover { border-color: var(--muted); }
+  .controls button:active { background: rgba(36,41,47,0.05); }
+
+  .band-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  .band { text-align: center; }
+
+  .sentence {
+    font-size: 24px;
+    line-height: 1.5;
+  }
+  .sentence .w {
+    display: inline-block;
+    margin: 0 5px;
+    padding: 2px 3px;
+    border-bottom: 2px solid transparent;
+    color: #b8b4aa;
+    transition: color .3s ease, border-color .3s ease;
+  }
+  .sentence .w.done { color: var(--ink); }
+  .sentence .w.now  { color: var(--ink); border-bottom-color: var(--accent); }
+
+  .model-box {
+    position: relative;
+    margin: 0 auto;
+    width: min(480px, 90%);
+    min-height: 108px;
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    background: rgba(250,249,246,0.82);
+    padding: 26px 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .model-label {
+    position: absolute;
+    top: 8px;
+    left: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .chips-label {
+    position: absolute;
+    bottom: 7px;
+    right: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink);
+    background: #fffefb;
+    border: 1px solid var(--faint);
+    border-radius: 5px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+  .chip.gen { border-color: var(--accent); color: var(--accent); }
+  .chip.ghost {
+    position: fixed;
+    z-index: 50;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .output {
+    font-size: 24px;
+    line-height: 1.5;
+    min-height: 40px;
+  }
+  .output .w {
+    display: inline-block;
+    margin: 0 5px;
+    padding: 2px 3px;
+    border-bottom: 2px solid transparent;
+    color: var(--ink);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .35s ease, transform .35s ease, border-color .3s ease;
+  }
+  .output .w.show { opacity: 1; transform: none; }
+  .output .w.now { border-bottom-color: var(--accent); color: var(--accent); }
+  .output .cursor {
+    display: inline-block;
+    width: 11px;
+    height: 24px;
+    vertical-align: text-bottom;
+    background: var(--faint);
+    opacity: 0;
+  }
+  .output .cursor.on { opacity: 1; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .caption {
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+    min-height: 22px;
+    transition: opacity .3s ease;
+  }
+  footer {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: #b8b4aa;
+  }
+  @media (max-width: 560px) {
+    .sentence, .output { font-size: 19px; }
+    .stage { padding: 18px 16px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sentence .w, .output .w, .caption, .chips .chip { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="galaxy"></canvas>
+<div class="vignette"></div>
+
+<main class="stage">
+  <header>
+    <h1>How a language model reads a sentence</h1>
+    <div class="controls">
+      <button id="btn-play">Play</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+  </header>
+
+  <section class="band">
+    <div class="band-label">the sentence</div>
+    <div class="sentence" id="sentence"></div>
+  </section>
+
+  <section class="band">
+    <div class="model-box" id="model-box">
+      <div class="model-label">the model</div>
+      <div class="chips" id="chips"></div>
+      <div class="chips-label">context</div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="band-label">the continuation</div>
+    <div class="output" id="output"><span class="cursor" id="cursor"></span></div>
+  </section>
+
+  <p class="caption" id="caption"></p>
+  <footer>Attention lines and strengths are illustrative. Words stand in for tokens.</footer>
+</main>
+
+<svg id="arrows">
+  <defs>
+    <marker id="ah" orient="auto" markerWidth="7" markerHeight="7" refX="5.5" refY="3" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L6.5 3 L0 6 Z" fill="#1a7f37"></path>
+    </marker>
+  </defs>
+  <g id="arrow-layer"></g>
+</svg>
+
+<script>
+(function () {
+  'use strict';
+
+  var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- data ----------
+
+  var INPUT = ['The', 'prisoner', 'was', 'finally', 'set', 'free'];
+  var OUTPUT = ['after', 'ten', 'years', 'inside.'];
+  var TOTAL = INPUT.length + OUTPUT.length;
+
+  // Backwards-only attention: for each input word, [prevIndex, strength].
+  var ATTN = [
+    [],
+    [[0, 0.50]],
+    [[1, 0.60], [0, 0.20]],
+    [[2, 0.45], [1, 0.30]],
+    [[1, 0.55], [2, 0.30], [3, 0.25]],
+    [[4, 0.90], [1, 0.85], [3, 0.20], [0, 0.15]]
+  ];
+
+  // Galaxy targets per step: which semantic region lights up.
+  var INPUT_TARGETS = [
+    [{ ambient: true, strength: 0.30 }],
+    [{ cluster: 'liberty', strength: 0.40 }, { ambient: true, strength: 0.22 }],
+    [{ ambient: true, strength: 0.25 }],
+    [{ ambient: true, strength: 0.28 }],
+    [{ cluster: 'liberty', strength: 0.30 }, { ambient: true, strength: 0.20 }],
+    [{ cluster: 'liberty', strength: 1.00 }, { cluster: 'price', strength: 0.22 }]
+  ];
+  var OUTPUT_TARGETS = [
+    [{ ambient: true, strength: 0.30 }],
+    [{ ambient: true, strength: 0.25 }],
+    [{ ambient: true, strength: 0.30 }],
+    [{ cluster: 'liberty', strength: 0.45 }, { ambient: true, strength: 0.20 }]
+  ];
+
+  var CAPTIONS = {
+    idle: 'Press play. The model reads each word in turn.',
+    free: 'Attention to "set" and "prisoner" picks the meaning: freedom, not price.',
+    genStart: 'The sentence is read. Now the model writes, one word at a time.',
+    done: 'Each new word joins the context, then the loop repeats.'
+  };
+
+  var LIBERTY_WORDS = ['freedom', 'release', 'escape', 'liberty', 'parole', 'unchained',
+    'acquitted', 'pardon', 'bail', 'liberated', 'emancipate', 'let go', 'exonerate',
+    'amnesty', 'unbound', 'at large', 'sentence', 'cell', 'warden', 'verdict'];
+  var PRICE_WORDS = ['gratis', '$0', 'no-cost', 'discount', 'bargain', 'complimentary',
+    'free trial', 'zero fee', 'giveaway', 'coupon', 'refund', 'cut-price',
+    'on the house', 'freebie', 'sale', 'voucher'];
+  var NOISE_WORDS = ('the of and a to in is was he for it with as his on be at by had not are but ' +
+    'from or have an they which one you were her all she there would their we him been has when ' +
+    'who will more no if out so said what up its about into than them can only other new some ' +
+    'could time these two may then do first any my now such like our over man me even most made ' +
+    'after also did many before must through back years where much your way well down should ' +
+    'because each just those people how too little state good very make world still own see men ' +
+    'work long get here between both life being under never day same another know while last ' +
+    'might us great old year off come since against go came right used take three').split(' ');
+
+  // ---------- canvas galaxy ----------
+
+  var canvas = document.getElementById('galaxy');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resizeCanvas();
+
+  // Layer 0 = far (small, faint), 2 = near (bigger, stronger drift).
+  var LAYER_FONT = [8, 10, 13];
+  var LAYER_ALPHA = [0.07, 0.11, 0.17];
+  var LAYER_PARALLAX = [3, 7, 13];
+
+  var CLUSTERS = {
+    liberty: { x: 0.80, y: 0.26, spreadX: 0.075, spreadY: 0.10 },
+    price:   { x: 0.15, y: 0.70, spreadX: 0.070, spreadY: 0.095 }
+  };
+
+  var particles = [];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function gauss() { return (Math.random() + Math.random() + Math.random()) / 1.5 - 1; }
+
+  function makeParticle(word, layer, cluster, nx, ny) {
+    return {
+      w: word, layer: layer, cluster: cluster || null,
+      nx: nx, ny: ny,
+      homeX: nx, homeY: ny,
+      vx: rand(-1, 1) * 0.0035 * (0.4 + layer * 0.3),
+      vy: rand(-1, 1) * 0.0022 * (0.4 + layer * 0.3),
+      wobA: rand(0.004, 0.011),
+      wobS: rand(0.12, 0.3),
+      phase: rand(0, Math.PI * 2),
+      glow: 0, green: 0,
+      _px: 0, _py: 0
+    };
+  }
+
+  function initParticles() {
+    particles = [];
+    var areaScale = Math.max(0.45, Math.min(1, (W * H) / (1440 * 900)));
+    var counts = [Math.round(130 * areaScale), Math.round(95 * areaScale), Math.round(55 * areaScale)];
+    var layer, i;
+    for (layer = 0; layer < 3; layer++) {
+      for (i = 0; i < counts[layer]; i++) {
+        var word = NOISE_WORDS[Math.floor(Math.random() * NOISE_WORDS.length)];
+        particles.push(makeParticle(word, layer, null, Math.random(), Math.random()));
+      }
+    }
+    // Cluster particles: each word appears once or twice, spread across layers.
+    Object.keys(CLUSTERS).forEach(function (name) {
+      var c = CLUSTERS[name];
+      var words = name === 'liberty' ? LIBERTY_WORDS : PRICE_WORDS;
+      words.forEach(function (word, k) {
+        var copies = k < 10 ? 2 : 1;
+        for (var j = 0; j < copies; j++) {
+          var lyr = 1 + Math.floor(Math.random() * 2); // mid or near, so clusters read
+          var nx = Math.min(0.97, Math.max(0.03, c.x + gauss() * c.spreadX));
+          var ny = Math.min(0.95, Math.max(0.05, c.y + gauss() * c.spreadY));
+          particles.push(makeParticle(word, lyr, name, nx, ny));
+        }
+      });
+    });
+    particles.sort(function (a, b) { return a.layer - b.layer; });
+  }
+  initParticles();
+
+  var beams = []; // { sx, sy, p, strength, start, green }
+
+  // Pointer parallax, eased.
+  var pmx = 0, pmy = 0, cmx = 0, cmy = 0;
+  window.addEventListener('pointermove', function (e) {
+    pmx = e.clientX / W - 0.5;
+    pmy = e.clientY / H - 0.5;
+  });
+
+  function mixColor(gl, green) {
+    // grey 110,118,129 -> ink 36,41,47, or -> accent 26,127,55 when green
+    var t = Math.min(1, gl * 1.3);
+    var g = Math.min(1, green);
+    var tr = 110 + (36 - 110) * t, tg = 118 + (41 - 118) * t, tb = 129 + (47 - 129) * t;
+    if (g > 0) {
+      tr = tr + (26 - tr) * g * t;
+      tg = tg + (127 - tg) * g * t;
+      tb = tb + (55 - tb) * g * t;
+    }
+    return Math.round(tr) + ',' + Math.round(tg) + ',' + Math.round(tb);
+  }
+
+  var lastT = 0;
+  function render(t) {
+    var dt = Math.min(0.05, (t - lastT) / 1000) || 0.016;
+    lastT = t;
+    var time = t / 1000;
+
+    cmx += (pmx - cmx) * Math.min(1, dt * 2.5);
+    cmy += (pmy - cmy) * Math.min(1, dt * 2.5);
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.textBaseline = 'middle';
+
+    var layerOff = [];
+    for (var l = 0; l < 3; l++) {
+      layerOff.push({
+        x: Math.sin(time * 0.05 + l * 2.1) * (2 + l * 2) - cmx * LAYER_PARALLAX[l],
+        y: Math.cos(time * 0.04 + l * 1.3) * (1.5 + l * 1.5) - cmy * LAYER_PARALLAX[l] * 0.6
+      });
+    }
+
+    var curLayer = -1;
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (!RM) {
+        if (p.cluster) {
+          p.nx = p.homeX + Math.sin(time * p.wobS + p.phase) * p.wobA;
+          p.ny = p.homeY + Math.cos(time * p.wobS * 0.8 + p.phase) * p.wobA;
+        } else {
+          p.nx += p.vx * dt;
+          p.ny += p.vy * dt;
+          if (p.nx < -0.03) p.nx += 1.06; else if (p.nx > 1.03) p.nx -= 1.06;
+          if (p.ny < -0.03) p.ny += 1.06; else if (p.ny > 1.03) p.ny -= 1.06;
+        }
+        p.glow *= Math.exp(-dt / 1.3);
+        p.green *= Math.exp(-dt / 1.3);
+        if (p.glow < 0.003) p.glow = 0;
+        if (p.green < 0.003) p.green = 0;
+      }
+      if (p.layer !== curLayer) {
+        curLayer = p.layer;
+        ctx.font = LAYER_FONT[curLayer] + 'px ui-monospace, "SF Mono", Menlo, monospace';
+      }
+      var off = layerOff[p.layer];
+      p._px = p.nx * W + off.x;
+      p._py = p.ny * H + off.y;
+      var alpha = Math.min(0.9, LAYER_ALPHA[p.layer] + p.glow * 0.6);
+      ctx.fillStyle = 'rgba(' + mixColor(p.glow, p.green) + ',' + alpha.toFixed(3) + ')';
+      ctx.fillText(p.w, p._px, p._py);
+    }
+
+    // Beams: near-invisible strokes that brighten briefly, then fade.
+    var now = performance.now();
+    for (var b = beams.length - 1; b >= 0; b--) {
+      var bm = beams[b];
+      var u = (now - bm.start) / 1400;
+      if (u >= 1) { beams.splice(b, 1); continue; }
+      var env = u < 0.18 ? u / 0.18 : 1 - (u - 0.18) / 0.82;
+      var a = (bm.green ? 0.30 : 0.15) * bm.strength * env;
+      if (a <= 0.004) continue;
+      ctx.strokeStyle = 'rgba(' + (bm.green ? '26,127,55' : '110,118,129') + ',' + a.toFixed(3) + ')';
+      ctx.lineWidth = bm.green ? 0.9 : 0.7;
+      ctx.beginPath();
+      ctx.moveTo(bm.sx, bm.sy);
+      ctx.lineTo(bm.p._px, bm.p._py);
+      ctx.stroke();
+    }
+
+    if (!RM) requestAnimationFrame(render);
+  }
+
+  function sample(arr, n) {
+    var copy = arr.slice();
+    var out = [];
+    while (out.length < n && copy.length) {
+      out.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0]);
+    }
+    return out;
+  }
+
+  function activateGalaxy(sx, sy, targets) {
+    targets.forEach(function (tgt) {
+      var pool;
+      if (tgt.cluster) {
+        pool = particles.filter(function (p) { return p.cluster === tgt.cluster; });
+      } else {
+        var ax = Math.random(), ay = rand(0.08, 0.92);
+        pool = particles.filter(function (p) {
+          return !p.cluster && Math.hypot(p.nx - ax, p.ny - ay) < 0.15;
+        });
+        if (pool.length < 4) {
+          pool = sample(particles.filter(function (p) { return !p.cluster; }), 8);
+        }
+      }
+      var s = tgt.strength;
+      var hot = s >= 0.7;
+      pool.forEach(function (p) {
+        p.glow = Math.max(p.glow, s * rand(0.6, 1));
+        if (hot) p.green = 1;
+      });
+      if (!RM) {
+        sample(pool, Math.min(pool.length, tgt.cluster ? 9 : 6)).forEach(function (p) {
+          beams.push({ sx: sx, sy: sy, p: p, strength: s, start: performance.now(), green: hot });
+        });
+      }
+    });
+  }
+
+  // ---------- DOM diagram ----------
+
+  var sentenceEl = document.getElementById('sentence');
+  var outputEl = document.getElementById('output');
+  var cursorEl = document.getElementById('cursor');
+  var chipsEl = document.getElementById('chips');
+  var boxEl = document.getElementById('model-box');
+  var captionEl = document.getElementById('caption');
+  var arrowLayer = document.getElementById('arrow-layer');
+  var btnPlay = document.getElementById('btn-play');
+  var btnStep = document.getElementById('btn-step');
+  var btnReset = document.getElementById('btn-reset');
+
+  var inputSpans = INPUT.map(function (w) {
+    var s = document.createElement('span');
+    s.className = 'w';
+    s.textContent = w;
+    sentenceEl.appendChild(s);
+    return s;
+  });
+  var outputSpans = []; // created as generation proceeds
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function clearArrows() {
+    while (arrowLayer.firstChild) arrowLayer.removeChild(arrowLayer.firstChild);
+  }
+
+  function drawArrow(x1, y1, x2, y2, cx, cy, strength, animate) {
+    var g = document.createElementNS(SVG_NS, 'g');
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' Q' + cx + ' ' + cy + ' ' + x2 + ' ' + y2);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#1a7f37');
+    path.setAttribute('stroke-width', (1 + 2.2 * strength).toFixed(2));
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('marker-end', 'url(#ah)');
+    g.setAttribute('opacity', (0.25 + 0.6 * strength).toFixed(2));
+    g.appendChild(path);
+    arrowLayer.appendChild(g);
+    if (animate) {
+      var len = path.getTotalLength();
+      path.style.strokeDasharray = len;
+      path.style.strokeDashoffset = len;
+      path.getBoundingClientRect(); // flush
+      path.style.transition = 'stroke-dashoffset .4s ease';
+      path.style.strokeDashoffset = '0';
+    }
+  }
+
+  // Attention arrows: from the current word back to earlier words only.
+  function drawAttention(i, animate) {
+    var from = inputSpans[i].getBoundingClientRect();
+    var x1 = from.left + from.width / 2;
+    var y1 = from.top - 4;
+    ATTN[i].forEach(function (pair) {
+      var to = inputSpans[pair[0]].getBoundingClientRect();
+      var x2 = to.left + to.width / 2;
+      var y2 = to.top - 4;
+      var cx = (x1 + x2) / 2;
+      var cy = Math.max(8, Math.min(y1, y2) - (18 + Math.abs(x1 - x2) * 0.22));
+      drawArrow(x1, y1, x2, y2, cx, cy, pair[1], animate);
+    });
+  }
+
+  // Loop arrow: model box down to the newly generated word.
+  function drawLoopArrow(span, animate) {
+    var box = boxEl.getBoundingClientRect();
+    var to = span.getBoundingClientRect();
+    var x1 = box.left + box.width / 2;
+    var y1 = box.bottom + 2;
+    var x2 = to.left + to.width / 2;
+    var y2 = to.top - 4;
+    var cx = (x1 + x2) / 2 + 30;
+    var cy = (y1 + y2) / 2;
+    drawArrow(x1, y1, x2, y2, cx, cy, 0.5, animate);
+  }
+
+  function ensureChip(j) {
+    if (chipsEl.querySelector('[data-idx="' + j + '"]')) return null;
+    var chip = document.createElement('span');
+    chip.className = 'chip' + (j >= INPUT.length ? ' gen' : '');
+    chip.dataset.idx = j;
+    chip.textContent = j < INPUT.length ? INPUT[j] : OUTPUT[j - INPUT.length];
+    chipsEl.appendChild(chip);
+    return chip;
+  }
+
+  var ghosts = [];
+  function flyChip(j, sourceEl) {
+    var chip = ensureChip(j);
+    if (!chip) return;
+    if (RM) return;
+    chip.style.visibility = 'hidden';
+    var src = sourceEl.getBoundingClientRect();
+    var dst = chip.getBoundingClientRect();
+    var ghost = chip.cloneNode(true);
+    ghost.classList.add('ghost');
+    ghost.style.visibility = 'visible';
+    ghost.style.left = dst.left + 'px';
+    ghost.style.top = dst.top + 'px';
+    document.body.appendChild(ghost);
+    ghosts.push(ghost);
+    var dx = src.left + src.width / 2 - (dst.left + dst.width / 2);
+    var dy = src.top + src.height / 2 - (dst.top + dst.height / 2);
+    var anim = ghost.animate([
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.25)', opacity: 0.9 },
+      { transform: 'translate(0,0) scale(1)', opacity: 1 }
+    ], { duration: 420, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    anim.onfinish = function () {
+      chip.style.visibility = '';
+      if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      var gi = ghosts.indexOf(ghost);
+      if (gi >= 0) ghosts.splice(gi, 1);
+    };
+  }
+
+  function clearGhosts() {
+    ghosts.forEach(function (g) {
+      // Reveal the real chip the ghost was standing in for.
+      var chip = chipsEl.querySelector('[data-idx="' + g.dataset.idx + '"]');
+      if (chip) chip.style.visibility = '';
+      if (g.parentNode) g.parentNode.removeChild(g);
+    });
+    ghosts = [];
+  }
+
+  function ensureOutputSpan(k) {
+    if (outputSpans[k]) return outputSpans[k];
+    var s = document.createElement('span');
+    s.className = 'w';
+    s.textContent = OUTPUT[k];
+    outputEl.insertBefore(s, cursorEl);
+    outputSpans[k] = s;
+    return s;
+  }
+
+  // ---------- step state machine ----------
+
+  var idx = -1;        // last completed/active step, -1 = nothing yet
+  var playing = false;
+  var stepTimers = [];
+  var playTimer = null;
+
+  function clearTimers() {
+    stepTimers.forEach(clearTimeout);
+    stepTimers = [];
+  }
+  function later(fn, ms) {
+    if (RM) { fn(); return; }
+    stepTimers.push(setTimeout(fn, ms));
+  }
+
+  function wordSource(i) {
+    return i < INPUT.length ? inputSpans[i] : outputSpans[i - INPUT.length];
+  }
+
+  // Bring everything up to date for steps 0..i-1, instantly.
+  function syncState(i) {
+    inputSpans.forEach(function (s, j) {
+      s.classList.toggle('done', j < i);
+      s.classList.toggle('now', j === i);
+    });
+    for (var j = 0; j < Math.min(i, TOTAL); j++) {
+      var c = ensureChip(j);
+      if (c) c.style.visibility = '';
+    }
+    for (var k = 0; k < OUTPUT.length; k++) {
+      var stepOfK = INPUT.length + k;
+      if (stepOfK < i) {
+        var s = ensureOutputSpan(k);
+        s.classList.add('show');
+        s.classList.remove('now');
+      } else if (stepOfK > i && outputSpans[k]) {
+        outputSpans[k].remove();
+        outputSpans[k] = null;
+      }
+    }
+    cursorEl.classList.toggle('on', i >= INPUT.length && i < TOTAL);
+  }
+
+  function sourcePoint(el) {
+    var r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.bottom + 2 };
+  }
+
+  function runStep(i) {
+    clearTimers();
+    clearGhosts();
+    clearArrows();
+    syncState(i);
+
+    if (i < INPUT.length) {
+      var span = inputSpans[i];
+      drawAttention(i, !RM);
+      var pt = sourcePoint(span);
+      activateGalaxy(pt.x, pt.y, INPUT_TARGETS[i]);
+      later(function () { flyChip(i, span); }, 620);
+      captionEl.textContent = i === INPUT.length - 1 ? CAPTIONS.free : '';
+    } else {
+      var k = i - INPUT.length;
+      var oSpan = ensureOutputSpan(k);
+      oSpan.classList.add('now');
+      requestAnimationFrame(function () { oSpan.classList.add('show'); });
+      if (RM) oSpan.classList.add('show');
+      drawLoopArrow(oSpan, !RM);
+      later(function () {
+        var pt = sourcePoint(oSpan);
+        // Measure after the span has shown so the beams start at the word.
+        activateGalaxy(pt.x, pt.y, OUTPUT_TARGETS[k]);
+      }, RM ? 0 : 120);
+      later(function () { flyChip(i, oSpan); }, 680);
+      captionEl.textContent = k === 0 ? CAPTIONS.genStart
+        : (i === TOTAL - 1 ? CAPTIONS.done : '');
+    }
+    if (RM) renderOnce();
+  }
+
+  function finishRun() {
+    playing = false;
+    btnPlay.textContent = idx >= TOTAL - 1 ? 'Replay' : 'Play';
+    if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+  }
+
+  function advance() {
+    if (idx >= TOTAL - 1) { finishRun(); return false; }
+    idx += 1;
+    runStep(idx);
+    return true;
+  }
+
+  function playTick() {
+    if (!playing) return;
+    if (!advance()) return;
+    if (idx >= TOTAL - 1) { finishRun(); return; }
+    playTimer = setTimeout(playTick, RM ? 400 : 1650);
+  }
+
+  function reset() {
+    finishRun();
+    clearTimers();
+    clearGhosts();
+    clearArrows();
+    idx = -1;
+    inputSpans.forEach(function (s) { s.classList.remove('done', 'now'); });
+    outputSpans.forEach(function (s) { if (s) s.remove(); });
+    outputSpans = [];
+    while (chipsEl.firstChild) chipsEl.removeChild(chipsEl.firstChild);
+    cursorEl.classList.remove('on');
+    beams.length = 0;
+    particles.forEach(function (p) { p.glow = 0; p.green = 0; });
+    captionEl.textContent = CAPTIONS.idle;
+    btnPlay.textContent = 'Play';
+    if (RM) renderOnce();
+  }
+
+  btnPlay.addEventListener('click', function () {
+    if (playing) { finishRun(); return; }
+    if (idx >= TOTAL - 1) reset();
+    playing = true;
+    btnPlay.textContent = 'Pause';
+    playTick();
+  });
+
+  btnStep.addEventListener('click', function () {
+    if (playing) finishRun();
+    if (idx >= TOTAL - 1) { reset(); return; }
+    advance();
+    if (idx >= TOTAL - 1) btnPlay.textContent = 'Replay';
+  });
+
+  btnReset.addEventListener('click', reset);
+
+  window.addEventListener('resize', function () {
+    resizeCanvas();
+    clearArrows();
+    if (idx >= 0 && idx < INPUT.length) drawAttention(idx, false);
+    if (RM) renderOnce();
+  });
+
+  function renderOnce() {
+    requestAnimationFrame(function (t) {
+      lastT = t;
+      // One static frame: RM branch of render() skips motion and reschedule.
+      render(t);
+    });
+  }
+
+  // Final state for reduced motion: everything read, the money shot held.
+  function buildFinalState() {
+    idx = TOTAL - 1;
+    syncState(TOTAL);
+    inputSpans[INPUT.length - 1].classList.add('now');
+    drawAttention(INPUT.length - 1, false);
+    outputSpans.forEach(function (s) { if (s) s.classList.add('show'); });
+    cursorEl.classList.remove('on');
+    particles.forEach(function (p) {
+      if (p.cluster === 'liberty') { p.glow = 0.55; p.green = 0.9; }
+      if (p.cluster === 'price') { p.glow = 0.12; }
+    });
+    captionEl.textContent = CAPTIONS.free;
+    btnPlay.textContent = 'Replay';
+    renderOnce();
+  }
+
+  if (RM) {
+    buildFinalState();
+  } else {
+    captionEl.textContent = CAPTIONS.idle;
+    requestAnimationFrame(render);
+  }
+})();
+</script>
+</body>
+</html>

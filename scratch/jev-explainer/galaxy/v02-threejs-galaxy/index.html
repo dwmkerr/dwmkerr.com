@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Galaxy</title>
+<style>
+  :root{
+    --bg:#0b0e14;
+    --ink:#e6edf3;
+    --muted:#8b949e;
+    --faint:#30363d;
+    --accent:#3fb950;
+    --lib:#5ef0b0;
+    --price:#ffb45e;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); overflow:hidden;
+  }
+  #gl{position:fixed; inset:0; width:100%; height:100%; display:block}
+  #vignette{
+    position:fixed; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.5) 100%);
+  }
+  #overlay{position:fixed; inset:0; width:100%; height:100%; pointer-events:none}
+  .arrow{fill:none; stroke:var(--accent); opacity:0; transition:opacity .45s ease}
+  .gline{fill:none; opacity:0; transition:opacity .7s ease}
+
+  #ui{
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:space-between;
+    padding:7vh 16px 11vh; pointer-events:none;
+  }
+  .band{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:720px; width:100%}
+  .band-label{
+    font-family:var(--mono); font-size:10px; letter-spacing:.22em;
+    text-transform:uppercase; color:var(--muted); opacity:.85;
+  }
+
+  /* top band: sentence */
+  #sentence{display:flex; gap:.5em; flex-wrap:wrap; justify-content:center;
+    font-family:var(--mono); font-size:clamp(16px,2.6vw,24px)}
+  #sentence .w{
+    padding:2px 6px; border-radius:6px; color:var(--muted);
+    border:1px solid transparent; transition:all .35s ease;
+  }
+  #sentence .w.active{
+    color:#fff; border-color:rgba(63,185,80,.65);
+    background:rgba(63,185,80,.14);
+    box-shadow:0 0 18px rgba(63,185,80,.25);
+  }
+  #sentence .w.done{color:var(--ink); opacity:.55}
+
+  /* middle band: model box */
+  #modelbox{
+    pointer-events:none;
+    min-width:min(520px,86vw); min-height:112px;
+    border:1px solid rgba(230,237,243,.22); border-radius:16px;
+    background:rgba(11,14,20,.62);
+    padding:12px 16px 16px; position:relative;
+    box-shadow:0 0 40px rgba(0,0,0,.45) inset, 0 0 24px rgba(0,0,0,.3);
+  }
+  #modelbox .tag{
+    position:absolute; top:10px; left:14px;
+    font-family:var(--mono); font-size:10px; letter-spacing:.2em;
+    text-transform:uppercase; color:var(--muted);
+  }
+  #chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:26px; min-height:28px;
+    justify-content:flex-start; align-content:flex-start}
+  .chip{
+    font-family:var(--mono); font-size:12px; color:var(--ink);
+    border:1px solid var(--faint); border-radius:6px; padding:3px 8px;
+    background:rgba(230,237,243,.05);
+    animation:drop .45s cubic-bezier(.2,.8,.3,1.1);
+  }
+  .chip.gen{border-color:rgba(63,185,80,.55); color:#c3e8cd}
+  @keyframes drop{
+    from{transform:translateY(-26px) scale(.8); opacity:0}
+    to{transform:none; opacity:1}
+  }
+
+  /* bottom band: generation */
+  #output{
+    display:flex; gap:.5em; flex-wrap:wrap; justify-content:center;
+    font-family:var(--mono); font-size:clamp(15px,2.3vw,21px);
+    min-height:1.6em;
+  }
+  #output .ow{color:var(--ink); animation:rise .5s ease; padding:2px 4px}
+  #output .ow.active{color:#fff; text-shadow:0 0 14px rgba(63,185,80,.5)}
+  @keyframes rise{from{transform:translateY(10px); opacity:0} to{transform:none; opacity:1}}
+
+  /* controls */
+  #controls{
+    position:fixed; left:0; right:0; bottom:18px;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    pointer-events:none;
+  }
+  #controls .row{display:flex; gap:8px; pointer-events:auto}
+  #controls button{
+    font-family:var(--mono); font-size:12px; letter-spacing:.06em;
+    color:var(--ink); background:rgba(230,237,243,.07);
+    border:1px solid var(--faint); border-radius:999px;
+    padding:7px 18px; cursor:pointer;
+  }
+  #controls button:hover{border-color:var(--muted); background:rgba(230,237,243,.12)}
+  #caption{
+    font-family:var(--mono); font-size:10px; color:var(--muted);
+    letter-spacing:.04em; opacity:.8; text-align:center; padding:0 16px;
+  }
+  #caption .g{color:var(--accent)}
+
+  #fallback{
+    position:fixed; top:14px; left:50%; transform:translateX(-50%);
+    font-family:var(--mono); font-size:11px; color:var(--muted);
+    border:1px solid var(--faint); border-radius:8px; padding:6px 12px;
+    background:rgba(11,14,20,.85); z-index:5; display:none;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .chip,#output .ow{animation:none}
+    #sentence .w,.arrow,.gline{transition:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vignette"></div>
+
+<svg id="overlay" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3fb950"></path>
+    </marker>
+  </defs>
+  <g id="glines"></g>
+  <g id="arrows"></g>
+</svg>
+
+<div id="ui">
+  <div class="band">
+    <div class="band-label">input</div>
+    <div id="sentence">
+      <span class="w">The</span><span class="w">prisoner</span><span class="w">was</span><span class="w">finally</span><span class="w">set</span><span class="w">free</span>
+    </div>
+  </div>
+  <div class="band">
+    <div id="modelbox">
+      <div class="tag">model</div>
+      <div id="chips"></div>
+    </div>
+  </div>
+  <div class="band">
+    <div class="band-label">generation</div>
+    <div id="output"></div>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="row">
+    <button id="btn-play">Play</button>
+    <button id="btn-step">Step</button>
+    <button id="btn-reset">Reset</button>
+  </div>
+  <div id="caption"><span class="g">green arrows</span>: attention to earlier words &middot; the galaxy is the word space the model knows &middot; strengths illustrative</div>
+</div>
+
+<div id="fallback"></div>
+
+<script type="module">
+/* ------------------------------------------------------------------ data */
+const SENT = ['The','prisoner','was','finally','set','free'];
+const GEN  = ['after','ten','years','inside.'];
+const FREE_IDX = 5;
+
+const LIB_WORDS   = ['freedom','release','escape','liberty','parole','unchained','pardon','emancipate'];
+const PRICE_WORDS = ['gratis','$0','no-cost','discount','bargain','complimentary','cheap','refund'];
+
+// illustrative attention strengths, backwards only
+function attnWeight(i, j){
+  if (i === FREE_IDX){
+    const m = {prisoner:0.95, set:0.8, finally:0.3, was:0.15, The:0.12};
+    return m[SENT[j]] ?? 0.15;
+  }
+  const gap = i - j;
+  return Math.max(0.18, 0.75 / gap);
+}
+
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ------------------------------------------------------------------ dom refs */
+const $ = s => document.querySelector(s);
+const wordEls   = [...document.querySelectorAll('#sentence .w')];
+const chipsEl   = $('#chips');
+const outputEl  = $('#output');
+const svg       = $('#overlay');
+const arrowsG   = $('#arrows');
+const glinesG   = $('#glines');
+const btnPlay   = $('#btn-play');
+const btnStep   = $('#btn-step');
+const btnReset  = $('#btn-reset');
+const fallbackEl= $('#fallback');
+
+function sizeSvg(){
+  svg.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  svg.setAttribute('width', innerWidth);
+  svg.setAttribute('height', innerHeight);
+}
+sizeSvg();
+
+function topCenter(el){
+  const r = el.getBoundingClientRect();
+  return {x: r.left + r.width/2, y: r.top - 2};
+}
+function center(el){
+  const r = el.getBoundingClientRect();
+  return {x: r.left + r.width/2, y: r.top + r.height/2};
+}
+
+/* ------------------------------------------------------------------ attention arrows */
+let arrows = []; // {from, to, w, el}
+function arrowPath(a){
+  const p1 = topCenter(a.from), p2 = topCenter(a.to);
+  const dx = Math.abs(p1.x - p2.x);
+  const lift = 16 + dx * 0.22;
+  const cx = (p1.x + p2.x)/2, cy = Math.min(p1.y, p2.y) - lift;
+  return `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+}
+function addArrow(fromEl, toEl, w, maxOp){
+  const el = document.createElementNS('http://www.w3.org/2000/svg','path');
+  el.setAttribute('class','arrow');
+  el.setAttribute('marker-end','url(#arr)');
+  el.setAttribute('stroke-width', (0.8 + 2.4*w).toFixed(2));
+  const a = {from:fromEl, to:toEl, w, el, maxOp: maxOp ?? (0.25 + 0.55*w)};
+  el.setAttribute('d', arrowPath(a));
+  arrowsG.appendChild(el);
+  arrows.push(a);
+  requestAnimationFrame(()=>{ el.style.opacity = a.maxOp; });
+  return a;
+}
+function fadeArrows(){
+  for (const a of arrows){
+    a.el.style.opacity = 0;
+    setTimeout(()=> a.el.remove(), 600);
+  }
+  arrows = [];
+}
+function relayoutArrows(){
+  for (const a of arrows) a.el.setAttribute('d', arrowPath(a));
+}
+
+/* ------------------------------------------------------------------ galaxy lines (dom side) */
+// endpoints in 3d are supplied by the galaxy; paths are refreshed every frame
+let glines = []; // {fromEl, pt:Vector3-like getter, el}
+function addGline(fromEl, worldPt, tint, maxOp){
+  const el = document.createElementNS('http://www.w3.org/2000/svg','path');
+  el.setAttribute('class','gline');
+  el.setAttribute('stroke', tint);
+  el.setAttribute('stroke-width','0.7');
+  glinesG.appendChild(el);
+  const g = {fromEl, worldPt, el};
+  glines.push(g);
+  requestAnimationFrame(()=>{ el.style.opacity = maxOp; });
+  return g;
+}
+function fadeGlines(){
+  for (const g of glines){
+    g.el.style.opacity = 0;
+    setTimeout(()=> g.el.remove(), 800);
+  }
+  glines = [];
+}
+
+/* ------------------------------------------------------------------ galaxy (three.js) */
+const galaxy = {
+  ready:false,
+  focus(word, kind){}, release(word){}, rest(){}, reset(){}, final(){},
+  project(v){ return null; },
+  pickAnchor(){ return null; },
+  linePoints(){ return []; }
+};
+
+async function bootGalaxy(){
+  let THREE;
+  try{
+    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  }catch(e){ return false; }
+
+  let renderer;
+  try{
+    const probe = document.createElement('canvas');
+    if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) return false;
+    renderer = new THREE.WebGLRenderer({canvas: $('#gl'), antialias:true});
+  }catch(e){ return false; }
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setClearColor(0x0b0e14, 1);
+
+  const scene  = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 500);
+  camera.position.set(0, 0, 100);
+  camera.lookAt(0, 0, -10);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  /* --- particle field --- */
+  const LIB_CENTER   = new THREE.Vector3(-36, 16, -20);
+  const PRICE_CENTER = new THREE.Vector3( 38, -4, -26);
+  const N_NOISE = 3200, N_CLUSTER = 420;
+  const total = N_NOISE + 2*N_CLUSTER;
+
+  const pos    = new Float32Array(total*3);
+  const centerA= new Float32Array(total*3);
+  const colA   = new Float32Array(total*3);
+  const sizeA  = new Float32Array(total);
+  const phaseA = new Float32Array(total);
+  const groupA = new Float32Array(total);
+
+  function randn(){
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+  }
+
+  const noisePts = [];
+  let k = 0;
+  // background field: wide flattened cloud, thinned near the ui column
+  while (noisePts.length < N_NOISE){
+    const x = (Math.random()*2-1) * 78;
+    const y = (Math.random()*2-1) * 40;
+    const z = -80 + Math.random() * 92;
+    if (Math.abs(x) < 16 && Math.abs(y) < 12 && z > -28 && Math.random() < 0.8) continue;
+    noisePts.push(new THREE.Vector3(x, y, z));
+    pos[k*3]=x; pos[k*3+1]=y; pos[k*3+2]=z;
+    centerA[k*3]=x; centerA[k*3+1]=y; centerA[k*3+2]=z;
+    const c = 0.55 + Math.random()*0.45;
+    colA[k*3]=c*0.75; colA[k*3+1]=c*0.82; colA[k*3+2]=c;
+    sizeA[k]=0.6+Math.random()*1.5; phaseA[k]=Math.random()*20; groupA[k]=0;
+    k++;
+  }
+
+  const libPts = [], pricePts = [];
+  function cluster(centerV, tint, gid, store){
+    for (let i=0;i<N_CLUSTER;i++){
+      const p = new THREE.Vector3(
+        centerV.x + randn()*6.5,
+        centerV.y + randn()*5.0,
+        centerV.z + randn()*5.5
+      );
+      store.push(p);
+      pos[k*3]=p.x; pos[k*3+1]=p.y; pos[k*3+2]=p.z;
+      centerA[k*3]=centerV.x; centerA[k*3+1]=centerV.y; centerA[k*3+2]=centerV.z;
+      const j = 0.7 + Math.random()*0.3;
+      colA[k*3]=tint[0]*j; colA[k*3+1]=tint[1]*j; colA[k*3+2]=tint[2]*j;
+      sizeA[k]=0.9+Math.random()*1.8; phaseA[k]=Math.random()*20; groupA[k]=gid;
+      k++;
+    }
+  }
+  cluster(LIB_CENTER,   [0.37,0.95,0.69], 1, libPts);
+  cluster(PRICE_CENTER, [1.0,0.70,0.37],  2, pricePts);
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.setAttribute('aCenter',  new THREE.BufferAttribute(centerA, 3));
+  geom.setAttribute('aColor',   new THREE.BufferAttribute(colA, 3));
+  geom.setAttribute('aSize',    new THREE.BufferAttribute(sizeA, 1));
+  geom.setAttribute('aPhase',   new THREE.BufferAttribute(phaseA, 1));
+  geom.setAttribute('aGroup',   new THREE.BufferAttribute(groupA, 1));
+
+  const uniforms = {
+    uTime:          {value: 0},
+    uLib:           {value: 0},
+    uPrice:         {value: 0},
+    uFocus:         {value: new THREE.Vector3(0,0,-500)},
+    uFocusStrength: {value: 0},
+    uPixelRatio:    {value: Math.min(devicePixelRatio, 2)}
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      uniform float uTime, uLib, uPrice, uFocusStrength, uPixelRatio;
+      uniform vec3 uFocus;
+      attribute vec3 aCenter, aColor;
+      attribute float aSize, aPhase, aGroup;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main(){
+        float glow = 0.0;
+        if (aGroup > 1.5) glow = uPrice;
+        else if (aGroup > 0.5) glow = uLib;
+        float d = distance(position, uFocus);
+        float f = uFocusStrength * exp(-(d*d) / 42.0);
+        glow = clamp(max(glow, f), 0.0, 1.0);
+        vec3 p = aCenter + (position - aCenter) * (1.0 + 0.12 * glow);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float tw = 0.72 + 0.28 * sin(uTime * (0.5 + fract(aPhase) * 0.8) + aPhase);
+        float dist = clamp((-mv.z - 40.0) / 160.0, 0.0, 1.0);
+        vAlpha = (0.32 + 0.68 * glow) * tw * (1.0 - 0.6 * dist);
+        vColor = mix(aColor, vec3(1.0), glow * 0.5) * (0.85 + 1.5 * glow);
+        gl_PointSize = aSize * (1.0 + 1.1 * glow) * uPixelRatio * (140.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main(){
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.08, d);
+        gl_FragColor = vec4(vColor, a * vAlpha);
+      }
+    `
+  });
+  group.add(new THREE.Points(geom, mat));
+
+  /* --- nebula tint sprites --- */
+  function glowTexture(r, g, b){
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    const gr = ctx.createRadialGradient(128,128,0,128,128,128);
+    gr.addColorStop(0, `rgba(${r},${g},${b},0.75)`);
+    gr.addColorStop(0.4, `rgba(${r},${g},${b},0.22)`);
+    gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0,0,256,256);
+    return new THREE.CanvasTexture(c);
+  }
+  function nebula(centerV, tex){
+    const m = new THREE.SpriteMaterial({map:tex, transparent:true, opacity:0.06,
+      depthWrite:false, blending:THREE.AdditiveBlending});
+    const s = new THREE.Sprite(m);
+    s.position.copy(centerV);
+    s.scale.set(42, 32, 1);
+    group.add(s);
+    return m;
+  }
+  const libNebula   = nebula(LIB_CENTER,   glowTexture(60, 235, 165));
+  const priceNebula = nebula(PRICE_CENTER, glowTexture(255, 175, 90));
+
+  /* --- word labels as canvas-texture sprites --- */
+  function labelSprite(text, tint, p){
+    const pad = 12, fs = 30;
+    const c = document.createElement('canvas');
+    const cx = c.getContext('2d');
+    cx.font = `${fs}px ui-monospace, Menlo, monospace`;
+    const w = Math.ceil(cx.measureText(text).width) + pad*2;
+    c.width = w; c.height = fs + pad*2;
+    const cx2 = c.getContext('2d');
+    cx2.font = `${fs}px ui-monospace, Menlo, monospace`;
+    cx2.textBaseline = 'middle';
+    cx2.fillStyle = tint;
+    cx2.fillText(text, pad, c.height/2);
+    const tex = new THREE.CanvasTexture(c);
+    const m = new THREE.SpriteMaterial({map:tex, transparent:true, opacity:0.3, depthWrite:false});
+    const s = new THREE.Sprite(m);
+    const hWorld = 2.1;
+    s.scale.set(hWorld * (c.width/c.height), hWorld, 1);
+    s.position.copy(p);
+    group.add(s);
+    return m;
+  }
+  const libLabels = LIB_WORDS.map((w,i)=>{
+    const p = libPts[Math.floor(i * libPts.length / LIB_WORDS.length)].clone();
+    p.z += 2; return labelSprite(w, 'rgba(160,255,210,0.95)', p);
+  });
+  const priceLabels = PRICE_WORDS.map((w,i)=>{
+    const p = pricePts[Math.floor(i * pricePts.length / PRICE_WORDS.length)].clone();
+    p.z += 2; return labelSprite(w, 'rgba(255,205,145,0.95)', p);
+  });
+
+  /* --- glow state with per-frame lerp --- */
+  const glow = {
+    lib:{v:0, t:0}, price:{v:0, t:0}, focus:{v:0, t:0},
+    libNeb:{v:0.06, t:0.06}, priceNeb:{v:0.06, t:0.06}
+  };
+  let focusPoint = new THREE.Vector3(0,0,-500);
+
+  galaxy.ready = true;
+
+  galaxy.focus = (anchor, opts = {})=>{
+    if (opts.money){
+      glow.lib.t = 1.0;   glow.libNeb.t = 0.3;
+      glow.price.t = 0.22; glow.priceNeb.t = 0.1;
+      focusPoint = LIB_CENTER.clone();
+      glow.focus.t = 0;
+    } else if (anchor){
+      focusPoint = anchor.clone();
+      glow.focus.t = 0.95;
+    }
+  };
+  galaxy.release = (opts = {})=>{
+    glow.focus.t = 0;
+    if (opts.money){
+      glow.lib.t = 0.7;  glow.libNeb.t = 0.22;
+      glow.price.t = 0.1; glow.priceNeb.t = 0.07;
+    }
+  };
+  galaxy.rest = ()=>{
+    glow.lib.t = 0.6;  glow.libNeb.t = 0.2;
+    glow.price.t = 0.08; glow.priceNeb.t = 0.07;
+    glow.focus.t = 0;
+  };
+  galaxy.reset = ()=>{
+    glow.lib.t = 0; glow.price.t = 0; glow.focus.t = 0;
+    glow.libNeb.t = 0.06; glow.priceNeb.t = 0.06;
+  };
+  galaxy.final = ()=>{
+    galaxy.rest();
+    for (const key of Object.keys(glow)) glow[key].v = glow[key].t;
+  };
+
+  galaxy.pickAnchor = ()=> noisePts[Math.floor(Math.random()*noisePts.length)].clone();
+  galaxy.linePoints = (anchor, n)=>{
+    const near = noisePts.filter(p => p.distanceTo(anchor) < 10);
+    const out = [];
+    for (let i=0; i<n && near.length; i++){
+      out.push(near.splice(Math.floor(Math.random()*near.length), 1)[0]);
+    }
+    return out;
+  };
+  galaxy.clusterPoints = (which, n)=>{
+    const src = which === 'lib' ? libPts : pricePts;
+    const out = [];
+    for (let i=0;i<n;i++) out.push(src[Math.floor(Math.random()*src.length)]);
+    return out;
+  };
+
+  const vTmp = new THREE.Vector3();
+  galaxy.project = (p)=>{
+    vTmp.copy(p).applyMatrix4(group.matrixWorld).project(camera);
+    if (vTmp.z > 1) return null;
+    return {x:(vTmp.x*0.5+0.5)*innerWidth, y:(-vTmp.y*0.5+0.5)*innerHeight};
+  };
+
+  /* --- render loop --- */
+  const t0 = performance.now();
+  let lastT = t0;
+  function frame(now){
+    const t = (now - t0) / 1000;
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if (!REDUCED){
+      uniforms.uTime.value = t;
+      camera.position.x = Math.sin(t*0.07) * 6;
+      camera.position.y = Math.cos(t*0.05) * 3.5;
+      camera.position.z = 100 + Math.sin(t*0.03) * 3;
+      camera.lookAt(0, 2, -14);
+      group.rotation.y = Math.sin(t*0.02) * 0.05;
+    }
+
+    const a = 1 - Math.exp(-dt * 4.5);
+    for (const key of Object.keys(glow)){
+      const g = glow[key];
+      g.v += (g.t - g.v) * a;
+    }
+    uniforms.uLib.value   = glow.lib.v;
+    uniforms.uPrice.value = glow.price.v;
+    uniforms.uFocusStrength.value = glow.focus.v;
+    uniforms.uFocus.value.copy(focusPoint);
+    libNebula.opacity   = glow.libNeb.v;
+    priceNebula.opacity = glow.priceNeb.v;
+    for (const m of libLabels)   m.opacity = 0.28 + glow.lib.v   * 0.67;
+    for (const m of priceLabels) m.opacity = 0.28 + glow.price.v * 0.67;
+
+    // refresh faint galaxy lines against the drifting camera
+    group.updateMatrixWorld();
+    for (const g of glines){
+      const from = center(g.fromEl);
+      const to = galaxy.project(g.worldPt);
+      if (!to){ g.el.setAttribute('d',''); continue; }
+      const mx = (from.x + to.x)/2, my = (from.y + to.y)/2 + 20;
+      g.el.setAttribute('d', `M ${from.x} ${from.y} Q ${mx} ${my} ${to.x} ${to.y}`);
+    }
+
+    renderer.render(scene, camera);
+  }
+  renderer.setAnimationLoop(frame);
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  return true;
+}
+
+/* ------------------------------------------------------------------ sequence engine */
+const STEPS = [
+  ...SENT.map((w,i)=>({kind:'in', w, i, money: i===FREE_IDX})),
+  ...GEN.map((w,i)=>({kind:'out', w, i}))
+];
+const anchors = {}; // per step key -> Vector3 anchor in noise field
+
+const state = {i:0, playing:false, busy:false, finished:false, timeouts:[]};
+function schedule(fn, ms){
+  const id = setTimeout(fn, ms);
+  state.timeouts.push(id);
+}
+function clearScheduled(){
+  state.timeouts.forEach(clearTimeout);
+  state.timeouts = [];
+}
+
+function lightGalaxy(step, fromEl){
+  if (!galaxy.ready) return;
+  if (step.money){
+    galaxy.focus(null, {money:true});
+    for (const p of galaxy.clusterPoints('lib', 9))
+      addGline(fromEl, p, 'rgba(120,255,190,1)', 0.14);
+    for (const p of galaxy.clusterPoints('price', 4))
+      addGline(fromEl, p, 'rgba(255,190,110,1)', 0.06);
+  } else {
+    const key = step.kind + step.i;
+    if (!anchors[key]) anchors[key] = galaxy.pickAnchor();
+    galaxy.focus(anchors[key]);
+    for (const p of galaxy.linePoints(anchors[key], 6))
+      addGline(fromEl, p, 'rgba(190,205,230,1)', 0.09);
+  }
+}
+
+function addChip(word, gen){
+  const c = document.createElement('span');
+  c.className = 'chip' + (gen ? ' gen' : '');
+  c.textContent = word;
+  chipsEl.appendChild(c);
+}
+
+function processInput(step, dur){
+  const el = wordEls[step.i];
+  wordEls.forEach((w,j)=>{
+    w.classList.toggle('active', j === step.i);
+    w.classList.toggle('done', j < step.i);
+  });
+  for (let j = step.i - 1; j >= 0; j--){
+    addArrow(el, wordEls[j], attnWeight(step.i, j));
+  }
+  lightGalaxy(step, el);
+  schedule(()=> addChip(step.w, false), dur*0.5);
+  schedule(()=>{
+    fadeArrows();
+    fadeGlines();
+    galaxy.release({money: step.money});
+  }, dur*0.8);
+}
+
+function processOutput(step, dur){
+  wordEls.forEach(w=>{ w.classList.remove('active'); w.classList.add('done'); });
+  outputEl.querySelectorAll('.ow').forEach(o=> o.classList.remove('active'));
+  const o = document.createElement('span');
+  o.className = 'ow active';
+  o.textContent = step.w;
+  outputEl.appendChild(o);
+  lightGalaxy(step, o);
+  schedule(()=> addChip(step.w, true), dur*0.45);
+  schedule(()=>{ fadeGlines(); galaxy.release({}); }, dur*0.8);
+}
+
+function runStep(after){
+  const step = STEPS[state.i];
+  if (!step){ finish(); return; }
+  state.busy = true;
+  const dur = step.money ? 2800 : (step.kind === 'out' ? 1500 : 1600);
+  if (step.kind === 'in') processInput(step, dur);
+  else processOutput(step, dur);
+  schedule(()=>{
+    state.busy = false;
+    state.i++;
+    if (state.i >= STEPS.length) finish();
+    else if (after) after();
+    else if (state.playing) schedule(playLoop, 200);
+  }, dur);
+}
+
+function finish(){
+  state.finished = true;
+  state.playing = false;
+  btnPlay.textContent = 'Replay';
+  outputEl.querySelectorAll('.ow').forEach(o=> o.classList.remove('active'));
+  // resting money shot: free stays lit, arrows to its strong parents, liberty glowing
+  wordEls.forEach((w,j)=>{
+    w.classList.toggle('active', j === FREE_IDX);
+    w.classList.toggle('done', j !== FREE_IDX);
+  });
+  const el = wordEls[FREE_IDX];
+  for (let j = FREE_IDX - 1; j >= 0; j--){
+    const w = attnWeight(FREE_IDX, j);
+    if (w > 0.25) addArrow(el, wordEls[j], w, 0.18 + 0.4*w);
+  }
+  galaxy.rest();
+}
+
+function reset(){
+  clearScheduled();
+  state.i = 0; state.playing = false; state.busy = false; state.finished = false;
+  btnPlay.textContent = 'Play';
+  fadeArrows();
+  fadeGlines();
+  chipsEl.innerHTML = '';
+  outputEl.innerHTML = '';
+  wordEls.forEach(w=> w.classList.remove('active','done'));
+  galaxy.reset();
+}
+
+function playLoop(){
+  if (!state.playing) return;
+  if (state.i >= STEPS.length){ state.playing = false; return; }
+  runStep(()=> schedule(playLoop, 200));
+}
+
+btnPlay.addEventListener('click', ()=>{
+  if (state.playing){
+    state.playing = false;
+    btnPlay.textContent = 'Play';
+    return;
+  }
+  if (state.finished) reset();
+  state.playing = true;
+  btnPlay.textContent = 'Pause';
+  if (!state.busy) playLoop();
+});
+
+btnStep.addEventListener('click', ()=>{
+  if (state.playing){ state.playing = false; btnPlay.textContent = 'Play'; return; }
+  if (state.busy) return;
+  if (state.finished) reset();
+  runStep(null);
+});
+
+btnReset.addEventListener('click', reset);
+
+window.addEventListener('resize', ()=>{ sizeSvg(); relayoutArrows(); });
+
+/* ------------------------------------------------------------------ final-state shortcut */
+function showFinal(){
+  clearScheduled();
+  state.i = STEPS.length; state.playing = false; state.busy = false;
+  chipsEl.innerHTML = '';
+  outputEl.innerHTML = '';
+  SENT.forEach(w=> addChip(w, false));
+  GEN.forEach(w=>{
+    addChip(w, true);
+    const o = document.createElement('span');
+    o.className = 'ow';
+    o.textContent = w;
+    outputEl.appendChild(o);
+  });
+  finish();
+  galaxy.final();
+}
+
+/* ------------------------------------------------------------------ boot */
+(async ()=>{
+  const ok = await bootGalaxy();
+  if (!ok){
+    fallbackEl.style.display = 'block';
+    fallbackEl.textContent = 'WebGL or the three.js CDN is unavailable. Showing the final state without the galaxy.';
+    $('#gl').style.display = 'none';
+    showFinal();
+    return;
+  }
+  if (REDUCED){
+    showFinal();
+  }
+})();
+</script>
+</body>
+</html>

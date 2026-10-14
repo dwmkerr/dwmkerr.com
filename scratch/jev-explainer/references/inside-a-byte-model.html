@@ -1,0 +1,577 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Inside a Byte Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow reading column; each idea is a bench with an SVG stage and a step player under it. */
+:root {
+  --bg: #f3f5f7;
+  --panel: #ffffff;
+  --ink: #17202b;
+  --mute: #5b6878;
+  --line: #d5dce4;
+  --tok: #c26a12;
+  --tok-soft: #f6e3cf;
+  --byte: #0f7b78;
+  --byte-soft: #d3eeec;
+  --spell: #6a4bc4;
+  --spell-soft: #e6defa;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --panel: #172029; --ink: #e6ecf2; --mute: #93a1b1; --line: #2c3946;
+    --tok: #f0a04b; --tok-soft: #3a2a19; --byte: #4fc7c1; --byte-soft: #15302f;
+    --spell: #a990f5; --spell-soft: #2a2245; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --panel: #172029; --ink: #e6ecf2; --mute: #93a1b1; --line: #2c3946;
+  --tok: #f0a04b; --tok-soft: #3a2a19; --byte: #4fc7c1; --byte-soft: #15302f;
+  --spell: #a990f5; --spell-soft: #2a2245; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 860px; margin: 0 auto; padding-inline: 16px; padding-block: 28px 64px; display: grid; gap: 28px; }
+header { display: grid; gap: 10px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(30px, 6vw, 46px); line-height: 1.05; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: clamp(21px, 3.6vw, 27px); margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 65ch; }
+.lede { color: var(--mute); font-size: 17px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--mute); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.bench { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 18px 18px; display: grid; gap: 14px; min-width: 0; }
+.bench .q { font-family: var(--mono); font-size: 12px; color: var(--mute); letter-spacing: .06em; text-transform: uppercase; }
+.stage { width: 100%; overflow-x: auto; }
+.stage svg { width: 100%; height: auto; display: block; min-width: 520px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+button { font: 500 14px var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+button:hover { border-color: var(--mute); }
+button:focus-visible { outline: 2px solid var(--byte); outline-offset: 2px; }
+button[aria-pressed="true"], button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+button:disabled { opacity: .4; cursor: default; }
+.dots { display: flex; gap: 6px; margin-left: auto; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: block; }
+.dots i.on { background: var(--ink); }
+.caption { font-size: 15.5px; min-height: 4.8em; border-left: 3px solid var(--line); padding-left: 12px; }
+.caption b { font-weight: 600; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 18px; padding: 3px; gap: 3px; }
+.seg button { border: 0; padding: 6px 12px; }
+.note { font-size: 13px; color: var(--mute); }
+.k-tok { color: var(--tok); font-weight: 600; } .k-byte { color: var(--byte); font-weight: 600; } .k-spell { color: var(--spell); font-weight: 600; }
+
+svg text { font-family: var(--mono); fill: var(--ink); }
+svg .lbl { font-family: var(--body); font-size: 15px; font-weight: 600; }
+svg .sm { font-family: var(--body); font-size: 12.5px; fill: var(--mute); }
+svg .glyph { font-size: 20px; font-weight: 500; text-anchor: middle; dominant-baseline: central; }
+svg .cell { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: stroke .5s ease; }
+svg .cell.on { stroke: var(--byte); stroke-width: 2; }
+svg .f-tok { fill: var(--tok); } svg .f-byte { fill: var(--byte); } svg .f-spell { fill: var(--spell); } svg .f-mute { fill: var(--mute); }
+svg .f-tok-soft { fill: var(--tok-soft); } svg .f-byte-soft { fill: var(--byte-soft); } svg .f-spell-soft { fill: var(--spell-soft); }
+svg .s-tok { stroke: var(--tok); fill: none; } svg .s-byte { stroke: var(--byte); fill: none; } svg .s-mute { stroke: var(--line); fill: none; } svg .s-spell { stroke: var(--spell); fill: none; }
+svg .pin { fill: var(--mute); opacity: .3; }
+svg .anim { transition: opacity .6s ease, transform .9s cubic-bezier(.3,.7,.2,1); }
+svg .sweep { transition: opacity .3s ease, transform 2.4s linear; }
+svg .t-tok { fill: var(--tok); } svg .t-byte { fill: var(--byte); } svg .t-spell { fill: var(--spell); }
+@media (prefers-reduced-motion: reduce) { svg .anim, svg .sweep { transition: none; } }
+footer { font-size: 13px; color: var(--mute); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Minixhofer et al., Nature 2026: Retrofitting language models to operate over bytes</div>
+    <h1>Inside a byte model</h1>
+    <p class="lede">These animations follow the word "strawberry" through a regular LLM and through Bolmo, the byte model from the paper. Step through each one or press Play.</p>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--tok)"></i>Regular tokenizer path</span>
+      <span><i class="sw" style="background:var(--byte)"></i>Byte path</span>
+      <span><i class="sw" style="background:var(--spell)"></i>Spelling detail carried in a vector</span>
+    </div>
+  </header>
+
+  <section class="bench" id="b1">
+    <div class="q">Animation 1: where the letters go</div>
+    <h2>Same word, two front ends</h2>
+    <div class="stage"><svg viewBox="0 0 640 520" role="img" aria-label="The word strawberry passing through a regular tokenizer and through a byte encoder, ending in a map of vector space"></svg></div>
+    <div class="controls"></div>
+    <p class="caption" aria-live="polite"></p>
+  </section>
+
+  <section class="bench" id="b2">
+    <div class="q">Animation 2: fixed pins or anywhere on the map</div>
+    <h2>Where a word and its typo land</h2>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Front end">
+        <button id="m-lookup" aria-pressed="true">Lookup table</button>
+        <button id="m-byte" aria-pressed="false">Byte encoder</button>
+      </div>
+      <div class="seg" role="group" aria-label="Word">
+        <button id="w-berry" aria-pressed="true">berry</button>
+        <button id="w-berries" aria-pressed="false">berries</button>
+        <button id="w-bery" aria-pressed="false">bery (typo)</button>
+      </div>
+    </div>
+    <div class="stage"><svg viewBox="0 0 640 380" role="img" aria-label="A 2D map of vector space showing fixed lookup pins and byte encoder positions"></svg></div>
+    <p class="caption" aria-live="polite"></p>
+    <p class="note">The real space has about 4,000 dimensions. This flattens it to two.</p>
+  </section>
+
+  <section class="bench" id="b3">
+    <div class="q">Animation 3: writing output with 512 options</div>
+    <h2>How "berry" gets written, one byte at a time</h2>
+    <div class="stage"><svg viewBox="0 0 640 430" role="img" aria-label="The local decoder writing b, e, r, r, y and closing the patch"></svg></div>
+    <div class="controls"></div>
+    <p class="caption" aria-live="polite"></p>
+  </section>
+
+  <section class="bench" id="b4">
+    <div class="q">Animation 4: one byte of lookahead</div>
+    <h2>Why the chunker peeks at the next byte</h2>
+    <div class="stage"><svg viewBox="0 0 640 250" role="img" aria-label="Boundary predictor scanning _Hello_Wor! and _Hello_World!"></svg></div>
+    <div class="controls"></div>
+    <p class="caption" aria-live="polite"></p>
+  </section>
+
+  <footer>Vector values, token IDs, map positions and probabilities are made up to show the mechanism. Tokenizers differ, and [str][aw][berry] is one typical split. The "_Hello_Wor!" example in animation 4 is from the paper.</footer>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls) {
+  const t = el('text', { x, y, class: cls || '' }, parent);
+  t.textContent = s;
+  return t;
+}
+function centred(t) { t.setAttribute('text-anchor', 'middle'); return t; }
+function show(node, on, dim) { node.style.opacity = on ? 1 : (dim ?? 0); }
+function move(node, x, y) { node.style.transform = `translate(${x}px, ${y}px)`; }
+
+// Bars around a baseline, positive goes up. The last `spell` bars use the spelling colour.
+function bars(parent, cx, base, vals, cls, spell = 0, w = 10, gap = 3, scale = 30) {
+  const g = el('g', { class: 'anim' }, parent);
+  const total = vals.length * (w + gap) - gap;
+  el('line', { x1: cx - total / 2 - 4, x2: cx + total / 2 + 4, y1: base, y2: base, class: 's-mute', 'stroke-width': 1 }, g);
+  vals.forEach((v, i) => {
+    const h = Math.abs(v) * scale;
+    el('rect', {
+      x: cx - total / 2 + i * (w + gap), y: v >= 0 ? base - h : base,
+      width: w, height: Math.max(h, 1.5), rx: 1.5, class: i >= vals.length - spell ? 'f-spell' : cls
+    }, g);
+  });
+  return g;
+}
+
+function arrowMarker(svg, id, cls) {
+  const defs = el('defs', {}, svg);
+  const mk = el('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0 0 L10 5 L0 10 z', class: cls }, mk);
+}
+
+function player(root, n, render, captions, interval = 2600) {
+  const ctl = root.querySelector('.controls');
+  const cap = root.querySelector('.caption');
+  const back = document.createElement('button'); back.textContent = 'Back';
+  const next = document.createElement('button'); next.textContent = 'Next step'; next.className = 'primary';
+  const play = document.createElement('button'); play.textContent = 'Play';
+  const reset = document.createElement('button'); reset.textContent = 'Restart';
+  const dots = document.createElement('div'); dots.className = 'dots';
+  for (let i = 0; i < n; i++) dots.appendChild(document.createElement('i'));
+  ctl.append(back, next, play, reset, dots);
+  let step = 0, timer = null;
+  function stop() { clearInterval(timer); timer = null; play.textContent = 'Play'; }
+  function go(s) {
+    step = Math.max(0, Math.min(n - 1, s));
+    render(step);
+    cap.innerHTML = captions[step];
+    back.disabled = step === 0; next.disabled = step === n - 1;
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i <= step));
+    if (step === n - 1) stop();
+  }
+  back.onclick = () => { stop(); go(step - 1); };
+  next.onclick = () => { stop(); go(step + 1); };
+  reset.onclick = () => { stop(); go(0); };
+  play.onclick = () => {
+    if (timer) return stop();
+    if (step === n - 1) go(0);
+    play.textContent = 'Pause';
+    timer = setInterval(() => go(step + 1), interval);
+  };
+  go(0);
+}
+
+/* ---------- Animation 1 ---------- */
+(function () {
+  const root = document.getElementById('b1');
+  const svg = root.querySelector('svg');
+  arrowMarker(svg, 'ah1', 'f-spell');
+  const word = 'strawberry'.split('');
+  const X = i => 52 + i * 56;
+  const groups = [
+    { from: 0, to: 2, id: '#496', name: 'str', row: [0.7, -0.2, 0.4, 0.1, 0.02, -0.02], patch: [0.68, -0.18, 0.42, 0.12, 0.3, -0.35] },
+    { from: 3, to: 4, id: '#675', name: 'aw', row: [-0.3, 0.5, 0.2, -0.4, 0.02, 0.02], patch: [-0.28, 0.52, 0.18, -0.41, -0.32, 0.22] },
+    { from: 5, to: 9, id: '#15717', name: 'berry', row: [0.2, 0.7, -0.5, 0.3, -0.02, 0.02], patch: [0.22, 0.69, -0.48, 0.31, 0.4, 0.28] }
+  ];
+  const gx = g => (X(g.from) + X(g.to)) / 2;
+  const groupOf = i => groups.find(g => i >= g.from && i <= g.to);
+
+  /* Regular lane */
+  const reg = el('g', { class: 'anim' }, svg);
+  txt(reg, 16, 22, 'Regular LLM', 'lbl t-tok');
+  const regLetters = word.map((c, i) => {
+    const g = el('g', { class: 'anim' }, reg);
+    el('rect', { x: X(i) - 20, y: 38, width: 40, height: 40, rx: 6, class: 'cell' }, g);
+    txt(g, X(i), 58, c, 'glyph');
+    return g;
+  });
+  const regBoxes = groups.map(gr => {
+    const g = el('g', { class: 'anim' }, reg);
+    el('rect', { x: X(gr.from) - 25, y: 32, width: X(gr.to) - X(gr.from) + 50, height: 52, rx: 9, class: 's-tok', 'stroke-width': 2.5 }, g);
+    return g;
+  });
+  const regIds = groups.map(gr => {
+    const g = el('g', { class: 'anim' }, reg);
+    el('rect', { x: gx(gr) - 42, y: 44, width: 84, height: 28, rx: 6, class: 'f-tok' }, g);
+    const t = txt(g, gx(gr), 58, gr.id, 'glyph'); t.style.fill = 'var(--panel)'; t.style.fontSize = '15px';
+    return g;
+  });
+  const regRows = groups.map(gr => bars(reg, gx(gr), 140, gr.row, 'f-tok'));
+  const regRowLbl = groups.map(gr => {
+    const g = el('g', { class: 'anim' }, reg);
+    centred(txt(g, gx(gr), 176, 'row ' + gr.id, 'sm'));
+    return g;
+  });
+  el('line', { x1: 0, x2: 640, y1: 194, y2: 194, class: 's-mute', 'stroke-dasharray': '4 5' }, reg);
+
+  /* Byte lane */
+  const byte = el('g', { class: 'anim' }, svg);
+  txt(byte, 16, 216, 'Byte model (Bolmo)', 'lbl t-byte');
+  const sweep = el('rect', { x: X(0) - 27, y: 224, width: 54, height: 102, rx: 10, class: 's-byte sweep', 'stroke-width': 3 }, byte);
+  const cards = word.map((c, i) => {
+    const r = el('rect', { x: X(i) - 22, y: 228, width: 44, height: 94, rx: 8, class: 'cell' }, byte);
+    txt(byte, X(i), 248, c, 'glyph');
+    el('line', { x1: X(i) - 16, x2: X(i) + 16, y1: 266, y2: 266, class: 's-mute', 'stroke-width': 1 }, byte);
+    return r;
+  });
+  const vec = (c, i, ctx) => {
+    const code = c.charCodeAt(0);
+    return [0, 1, 2, 3].map(k => Math.sin(code * (k + 1.7) + (ctx ? i * 0.9 : 0)) * 0.85);
+  };
+  const raw = word.map((c, i) => bars(byte, X(i), 294, vec(c, i, false), 'f-byte', 0, 6, 2, 22));
+  const ctx = word.map((c, i) => bars(byte, X(i), 294, vec(c, i, true), 'f-byte', 0, 6, 2, 22));
+  const chevrons = el('g', { class: 'anim' }, byte);
+  for (let i = 0; i < word.length - 1; i++) {
+    el('path', { d: `M${X(i) + 24} 288 l6 6 l-6 6`, class: 's-byte', 'stroke-width': 2 }, chevrons);
+  }
+  const splits = el('g', { class: 'anim' }, byte);
+  const peeks = el('g', { class: 'anim' }, byte);
+  [2, 4].forEach(i => {
+    const x = (X(i) + X(i + 1)) / 2;
+    el('line', { x1: x, x2: x, y1: 220, y2: 332, class: 's-byte', 'stroke-width': 3.5 }, splits);
+    el('path', { d: `M${X(i) - 18} 332 v8 H${X(i + 1) + 18} v-8`, class: 's-spell', 'stroke-width': 2.5 }, peeks);
+    centred(txt(peeks, x, 356, 'peek', 'sm t-spell'));
+  });
+  const patches = groups.map(gr => {
+    const g = el('g', { class: 'anim' }, byte);
+    const b = bars(g, gx(gr), 412, gr.patch, 'f-byte', 2);
+    b.style.opacity = 1;
+    centred(txt(g, gx(gr), 452, '[' + gr.name + ']', 'sm'));
+    return g;
+  });
+  const bypass = el('g', { class: 'anim' }, byte);
+  word.forEach((c, i) => el('path', { d: `M${X(i)} 322 V476`, class: 's-spell', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' }, bypass));
+  el('path', { d: `M${X(0)} 476 H${X(9)}`, class: 's-spell', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' }, bypass);
+  centred(txt(bypass, 320, 498, 'every letter also goes straight to the decoder, skipping the transformer', 'sm t-spell'));
+
+  /* Final step: vector space map */
+  const map = el('g', { class: 'anim' }, svg);
+  txt(map, 16, 22, 'Where the vectors land (flattened to 2D)', 'lbl');
+  const lg = [['f-tok', 'lookup row (regular)', 16], ['f-byte', 'patch vector (byte)', 210], ['f-mute', 'letter vector', 400]];
+  lg.forEach(([cls, label, x]) => { el('circle', { cx: x + 6, cy: 46, r: 5, class: cls }, map); txt(map, x + 16, 50, label, 'sm'); });
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 55; i++) el('circle', { cx: 20 + rnd() * 440, cy: 80 + rnd() * 420, r: 2.6, class: 'pin' }, map);
+  const pins = { str: [130, 150], straw: [236, 108], aw: [404, 104], raw: [440, 170], berry: [300, 300], berries: [372, 334], raspberry: [214, 384], jam: [130, 330] };
+  for (const k in pins) {
+    const [x, y] = pins[k];
+    el('circle', { cx: x, cy: y, r: 6, class: 'f-tok' }, map);
+    txt(map, x + 10, y - 9, k, 'sm');
+  }
+  const dots = groups.map((gr, i) => {
+    const [px, py] = pins[gr.name];
+    const off = [[20, 22], [22, 20], [22, 24]][i];
+    const arrow = el('path', { d: `M${px} ${py} l${off[0] - 6} ${off[1] - 6}`, class: 's-spell anim', 'stroke-width': 2, 'marker-end': 'url(#ah1)' }, map);
+    const g = el('g', { class: 'anim' }, map);
+    el('circle', { cx: 0, cy: 0, r: 7, class: 'f-byte' }, g);
+    txt(g, 11, 20, '[' + gr.name + ']', 'sm t-byte');
+    return { g, arrow, px, py, off };
+  });
+  const letters = el('g', { class: 'anim' }, map);
+  el('rect', { x: 486, y: 80, width: 138, height: 210, rx: 14, class: 's-mute', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, letters);
+  txt(letters, 498, 104, 'letter vectors', 'sm');
+  'strawbey'.split('').forEach((c, i) => {
+    const x = 512 + (i % 3) * 40, y = 140 + Math.floor(i / 3) * 52;
+    el('circle', { cx: x, cy: y, r: 5, class: 'f-mute' }, letters);
+    txt(letters, x + 9, y + 5, c, 'sm');
+  });
+  const mapNote = el('g', { class: 'anim' }, map);
+  txt(mapNote, 486, 322, 'Inputs to the encoder', 'sm');
+  txt(mapNote, 486, 340, 'and the bypass. The', 'sm');
+  txt(mapNote, 486, 358, 'transformer never', 'sm');
+  txt(mapNote, 486, 376, 'reads them directly.', 'sm');
+
+  function render(s) {
+    const final = s === 6;
+    show(reg, !final); show(byte, !final); show(map, final);
+    regBoxes.forEach(b => show(b, s >= 1));
+    regLetters.forEach(l => show(l, s < 2, 0.15));
+    regIds.forEach(b => show(b, s >= 2));
+    regRows.forEach(b => show(b, s >= 4)); regRowLbl.forEach(b => show(b, s >= 4));
+
+    cards.forEach(c => c.classList.toggle('on', s >= 1));
+    raw.forEach(b => show(b, s === 1));
+    ctx.forEach((b, i) => {
+      show(b, s >= 2 && s < 4);
+      const gr = groupOf(i);
+      if (s >= 4) move(b, gx(gr) - X(i), 118); else move(b, 0, 0);
+    });
+    show(sweep, s === 2); move(sweep, s === 2 ? X(9) - X(0) : 0, 0);
+    show(chevrons, s === 2);
+    show(splits, s >= 3); show(peeks, s === 3);
+    patches.forEach(p => show(p, s >= 4));
+    show(bypass, s >= 5);
+
+    dots.forEach(d => {
+      show(d.arrow, final);
+      move(d.g, final ? d.px + d.off[0] : d.px, final ? d.py + d.off[1] : d.py);
+    });
+  }
+  player(root, 7, render, [
+    'Both models get the same text, <b>strawberry</b>. The difference is all in the front end, before the big transformer runs.',
+    '<span class="k-tok">Regular:</span> a fixed tokenizer cuts the text into <b>[str][aw][berry]</b> using rules set before training. <span class="k-byte">Byte:</span> each letter gets its own small vector from a table with 256 rows, one per byte value. The bars in each card are that letter\'s vector.',
+    '<span class="k-tok">Regular:</span> each chunk becomes an ID number. From here on, the model never sees the letters. <span class="k-byte">Byte:</span> a small encoder reads the letters left to right. Each letter\'s vector changes to include what came before it, so the "r" in "berry" now knows it follows "e".',
+    '<span class="k-byte">Byte:</span> a boundary predictor decides where one chunk ends. It peeks at the next letter and splits where the original tokenizer would, so the reused transformer gets chunks it recognises. Here it matches <b>[str][aw][berry]</b>. Animation 4 shows why the peek is needed.',
+    '<span class="k-tok">Regular:</span> each ID picks a fixed row from the embedding table. <span class="k-byte">Byte:</span> the letter vectors in each chunk are pooled into one patch vector. It is close to the old row, so the transformer recognises it, and the <span class="k-spell">purple bars</span> carry spelling detail computed from the letters.',
+    'The byte model also sends every letter vector <span class="k-spell">around the transformer</span>, straight to the decoder that writes the output. The regular model has no equivalent. Once text becomes IDs, the letters are gone.',
+    'On a map of vector space, the regular model can only use fixed <span class="k-tok">lookup rows</span>. Each <span class="k-byte">byte patch vector</span> lands next to the row the transformer already knows, offset by <span class="k-spell">spelling detail</span>. Stage 1 training keeps it close. Stage 2 teaches the transformer to read the offset. The letter vectors are a separate set of inputs.'
+  ]);
+})();
+
+/* ---------- Animation 2 ---------- */
+(function () {
+  const root = document.getElementById('b2');
+  const svg = root.querySelector('svg');
+  const cap = root.querySelector('.caption');
+  arrowMarker(svg, 'ah2', 'f-spell');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) el('circle', { cx: 20 + rnd() * 600, cy: 20 + rnd() * 330, r: 3, class: 'pin' }, svg);
+  const named = {
+    berry: [300, 170], berries: [352, 140], cherry: [250, 116], raspberry: [214, 186], jam: [278, 248],
+    fruit: [444, 236], the: [110, 80], b: [78, 318], ery: [566, 64]
+  };
+  const pinG = {};
+  for (const k in named) {
+    const [x, y] = named[k];
+    const g = el('g', { class: 'anim' }, svg);
+    el('circle', { cx: x, cy: y, r: 5, class: 'f-tok' }, g);
+    const ring = el('circle', { cx: x, cy: y, r: 13, class: 's-tok anim', 'stroke-width': 2.5 }, g);
+    txt(g, x + 10, y - 10, k, 'sm');
+    pinG[k] = { g, ring };
+  }
+  const lines = el('g', { class: 'anim' }, svg);
+  const chip = el('g', { class: 'anim' }, svg);
+  el('rect', { x: 272, y: 342, width: 96, height: 28, rx: 14, class: 'f-tok-soft' }, chip);
+  const ct = txt(chip, 320, 356, 'bery', 'glyph'); ct.style.fontSize = '15px';
+  ['b', 'ery'].forEach(k => el('line', { x1: 320, y1: 342, x2: named[k][0], y2: named[k][1], class: 's-tok', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, lines));
+
+  const dotPos = { berry: [318, 186], berries: [368, 156], bery: [326, 202] };
+  const arrow = el('path', { d: '', class: 's-spell anim', 'stroke-width': 2, 'marker-end': 'url(#ah2)' }, svg);
+  const halo = el('circle', { cx: 0, cy: 0, r: 34, class: 's-byte anim', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, svg);
+  const dot = el('g', { class: 'anim' }, svg);
+  el('circle', { cx: 0, cy: 0, r: 8, class: 'f-byte' }, dot);
+  const dotLbl = txt(dot, 12, 22, '', 'sm t-byte');
+
+  let mode = 'lookup', w = 'berry';
+  const capText = {
+    lookup: {
+      berry: '<span class="k-tok">Lookup table:</span> "berry" is one token, so it lands exactly on its own fixed pin. There are about 128,000 pins and every input has to land on one of them.',
+      berries: '<span class="k-tok">Lookup table:</span> "berries" has its own separate pin. It sits near "berry" because the two words are used in similar sentences. Nothing in the pin records the spelling.',
+      bery: '<span class="k-tok">Lookup table:</span> the typo "bery" is not a token, so it breaks into <b>[b][ery]</b>, two unrelated pins far away. The model has to work out from context that "berry" was meant.'
+    },
+    byte: {
+      berry: '<span class="k-byte">Byte encoder:</span> the vector is computed from the letters. Stage 1 training puts it near the old "berry" pin, so the reused transformer recognises it. The small <span class="k-spell">offset</span> is spelling detail that Stage 2 teaches the transformer to read.',
+      berries: '<span class="k-byte">Byte encoder:</span> a different ending gives a nearby but distinct point. Words that share letters end up close together.',
+      bery: '<span class="k-byte">Byte encoder:</span> the typo shares most of its letters with "berry", so it lands right next to it. A lookup table can\'t do this because it only knows IDs.'
+    }
+  };
+  function render() {
+    for (const k in pinG) {
+      const lit = mode === 'lookup' && (k === w || (w === 'bery' && ['b', 'ery'].includes(k)));
+      const near = mode === 'byte' && k === 'berry';
+      show(pinG[k].ring, lit || near);
+      pinG[k].g.style.opacity = (lit || near || mode === 'byte') ? 1 : 0.55;
+    }
+    show(lines, mode === 'lookup' && w === 'bery');
+    show(chip, mode === 'lookup' && w === 'bery');
+    const [x, y] = dotPos[w];
+    show(dot, mode === 'byte'); move(dot, x, y); dotLbl.textContent = w;
+    show(halo, mode === 'byte' && w === 'bery'); move(halo, x, y);
+    const [fx, fy] = named.berry;
+    arrow.setAttribute('d', `M${fx} ${fy} L${x - 7} ${y - 6}`);
+    show(arrow, mode === 'byte' && w === 'berry');
+    cap.innerHTML = capText[mode][w];
+    document.getElementById('m-lookup').setAttribute('aria-pressed', mode === 'lookup');
+    document.getElementById('m-byte').setAttribute('aria-pressed', mode === 'byte');
+    ['berry', 'berries', 'bery'].forEach(k => document.getElementById('w-' + k).setAttribute('aria-pressed', k === w));
+  }
+  document.getElementById('m-lookup').onclick = () => { mode = 'lookup'; render(); };
+  document.getElementById('m-byte').onclick = () => { mode = 'byte'; render(); };
+  ['berry', 'berries', 'bery'].forEach(k => document.getElementById('w-' + k).onclick = () => { w = k; render(); });
+  render();
+})();
+
+/* ---------- Animation 3 ---------- */
+(function () {
+  const root = document.getElementById('b3');
+  const svg = root.querySelector('svg');
+  arrowMarker(svg, 'ah3', 'f-byte');
+  el('rect', { x: 140, y: 18, width: 360, height: 64, rx: 12, class: 'f-byte-soft' }, svg);
+  centred(txt(svg, 320, 44, 'Original transformer (reused)', 'lbl'));
+  centred(txt(svg, 320, 66, 'runs once per patch', 'sm'));
+  const patch = (x, label, cls) => {
+    const g = el('g', { class: 'anim' }, svg);
+    el('rect', { x: x - 42, y: 104, width: 84, height: 32, rx: 7, class: cls }, g);
+    txt(g, x, 120, label, 'glyph').style.fontSize = '16px';
+    el('line', { x1: x, x2: x, y1: 104, y2: 86, class: 's-byte', 'stroke-width': 2, 'marker-end': 'url(#ah3)' }, g);
+    return g;
+  };
+  patch(200, '[love_]', 'cell'); patch(300, '[straw]', 'cell');
+  const newPatch = patch(0, '[berry]', 'f-spell-soft');
+  txt(svg, 16, 124, 'patches in', 'sm');
+  el('line', { x1: 500, x2: 580, y1: 50, y2: 50, class: 's-byte', 'stroke-width': 2 }, svg);
+  el('line', { x1: 580, x2: 580, y1: 50, y2: 166, class: 's-byte', 'stroke-width': 2, 'marker-end': 'url(#ah3)' }, svg);
+  el('rect', { x: 140, y: 168, width: 470, height: 56, rx: 12, class: 'cell' }, svg);
+  txt(svg, 16, 192, 'local decoder', 'sm'); txt(svg, 16, 208, 'writes bytes', 'sm');
+  const word = ['b', 'e', 'r', 'r', 'y'];
+  const outs = word.map((c, i) => {
+    const g = el('g', { class: 'anim' }, svg);
+    el('rect', { x: 166 + i * 56, y: 178, width: 40, height: 36, rx: 6, class: 'f-byte-soft' }, g);
+    txt(g, 186 + i * 56, 196, c, 'glyph');
+    const tag = centred(txt(g, 186 + i * 56, 240, i === 4 ? 'END' : 'cont.', 'sm'));
+    if (i === 4) tag.classList.add('t-spell');
+    return g;
+  });
+  const endBar = el('rect', { x: 166 + 4 * 56 + 44, y: 176, width: 4, height: 40, rx: 2, class: 'f-spell anim' }, svg);
+  txt(svg, 16, 278, 'Top choices out of 512', 'lbl');
+  const sets = [
+    null,
+    [['b', 'continue', 0.52, 'strawberry, strawberries'], ['s', 'END', 0.14, 'straws'], ['_', 'END', 0.08, 'straw hat']],
+    [['e', 'continue', 0.96, 'berr...'], ['o', 'continue', 0.02, 'strawboard']],
+    [['r', 'continue', 0.97, 'berr...'], ['a', 'continue', 0.01, 'unlikely']],
+    [['r', 'continue', 0.98, 'the second r is its own choice']],
+    [['y', 'END', 0.71, 'strawberry'], ['i', 'continue', 0.24, 'strawberries'], ['y', 'continue', 0.02, 'rare']],
+    null
+  ];
+  const rows = [];
+  for (let r = 0; r < 3; r++) {
+    const g = el('g', { class: 'anim' }, svg);
+    const k = txt(g, 16, 310 + r * 30, '', 'glyph'); k.setAttribute('text-anchor', 'start'); k.style.fontSize = '16px';
+    const kind = txt(g, 40, 314 + r * 30, '', 'sm');
+    el('rect', { x: 120, y: 300 + r * 30, width: 280, height: 16, rx: 4, class: 'f-byte-soft' }, g);
+    const bar = el('rect', { x: 120, y: 300 + r * 30, width: 0, height: 16, rx: 4, class: 'f-byte' }, g);
+    bar.style.transition = 'width .7s ease';
+    const pct = txt(g, 410, 313 + r * 30, '', 'sm');
+    const why = txt(g, 452, 313 + r * 30, '', 'sm');
+    rows.push({ g, k, kind, bar, pct, why });
+  }
+  const note512 = el('g', { class: 'anim' }, svg);
+  txt(note512, 16, 312, 'The 512 options are the 256 byte values, each in two versions:', 'sm');
+  txt(note512, 16, 332, '"continue the patch" and "END the patch here". One prediction gives both.', 'sm');
+
+  function render(s) {
+    outs.forEach((o, i) => show(o, s >= i + 1));
+    show(endBar, s >= 5);
+    show(newPatch, s >= 6); move(newPatch, s >= 6 ? 400 : 330, s >= 6 ? 0 : 74);
+    const set = sets[s];
+    show(note512, !set);
+    rows.forEach((r, i) => {
+      const c = set && set[i];
+      show(r.g, !!c);
+      if (c) {
+        r.k.textContent = c[0]; r.kind.textContent = c[1];
+        r.kind.classList.toggle('t-spell', c[1] === 'END');
+        r.bar.setAttribute('width', Math.max(2, c[2] * 280));
+        r.bar.style.opacity = i === 0 ? 1 : 0.45;
+        r.pct.textContent = Math.round(c[2] * 100) + '%';
+        r.why.textContent = c[3];
+      } else r.bar.setAttribute('width', 0);
+    });
+  }
+  player(root, 7, render, [
+    'The transformer has read <b>[love_][straw]</b>. Its output goes down to the small decoder, together with the letter vectors from the bypass.',
+    'The decoder picks the next byte and whether it ends the patch. "b, continue" wins. "s, END" would give "straws", and it is a separate option from "s, continue".',
+    '"e, continue". Each letter the decoder writes is its own choice, and it can see every letter written so far.',
+    '"r, continue".',
+    '"r, continue" again. This second r is a separate step. A regular model writes [berry] in one step and never handles the r\'s individually, which is why it struggles to count them.',
+    '"y, <span class="k-spell">END</span>". The model decided that <b>berry</b> is a complete chunk. "i, continue" (for "strawberries") was the runner-up.',
+    'The new patch <b>[berry]</b> is built from the bytes b, e, r, r, y and goes back into the transformer for the next step. No lookup table is involved.'
+  ], 2200);
+})();
+
+/* ---------- Animation 4 ---------- */
+(function () {
+  const root = document.getElementById('b4');
+  const svg = root.querySelector('svg');
+  const rows = [
+    { s: '_Hello_Wor!', ends: [5, 9, 10], y: 46 },
+    { s: '_Hello_World!', ends: [5, 11, 12], y: 150 }
+  ];
+  const X = i => 40 + i * 44;
+  rows.forEach(r => {
+    r.s.split('').forEach((c, i) => {
+      el('rect', { x: X(i) - 18, y: r.y, width: 36, height: 38, rx: 6, class: 'cell' }, svg);
+      txt(svg, X(i), r.y + 19, c, 'glyph');
+    });
+    r.marks = r.ends.map(e => ({ e, m: el('line', { x1: X(e) + 22, x2: X(e) + 22, y1: r.y - 8, y2: r.y + 46, class: 's-byte anim', 'stroke-width': 3 }, svg) }));
+    r.peek = el('rect', { x: 0, y: r.y - 5, width: 80, height: 48, rx: 9, class: 's-spell anim', 'stroke-width': 2.5 }, svg);
+  });
+  const same = el('g', { class: 'anim' }, svg);
+  el('rect', { x: 16, y: 100, width: 608, height: 38, rx: 8, class: 'f-spell-soft' }, same);
+  const t = centred(txt(same, 320, 119, 'identical so far, so a chunker that only looks back must treat both rows the same', 'sm t-spell'));
+  t.setAttribute('dominant-baseline', 'central');
+  const status = txt(svg, 16, 222, '', 'sm');
+
+  const N = 13;
+  function render(s) {
+    rows.forEach(r => {
+      move(r.peek, X(Math.min(s, r.s.length - 1)) - 20, 0);
+      r.peek.style.opacity = s < r.s.length ? 1 : 0;
+      r.marks.forEach(({ e, m }) => show(m, s >= e));
+    });
+    show(same, s === 9);
+    status.textContent = s < N - 1 ? `Peek window: the current byte and the next one (position ${s + 1})` : 'The chunks now match what a real tokenizer would produce.';
+  }
+  const caps = Array.from({ length: N }, (_, s) => {
+    if (s === 0) return 'The purple box is what the boundary predictor sees: the current byte and one byte ahead. It decides whether to end a chunk after the current byte.';
+    if (s === 5) return 'After "_Hello", the next byte is "_", the start of a new word, so both rows split here.';
+    if (s === 9) return 'At "r", both rows are <b>identical so far</b>. Row 1 peeks and sees "!", so it splits to make [_Wor]. Row 2 sees "l" and keeps going. A chunker that only looks back could not tell the rows apart.';
+    if (s === 11) return 'Row 2 reaches "d", peeks at "!", and closes [_World]. A real tokenizer also uses the following text to make this decision.';
+    if (s === N - 1) return 'One byte of lookahead was enough to copy tokenizer behaviour. It only works on the prompt. When writing output there is no next byte yet, so the decoder predicts END instead (animation 3).';
+    return 'The predictor compares each byte with the next and splits only where a word or token ends.';
+  });
+  player(root, N, render, caps, 1400);
+})();
+</script>
+
+</body></html>

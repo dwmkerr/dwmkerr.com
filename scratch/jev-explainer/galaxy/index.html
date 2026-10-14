@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Galaxy concept: ten iterations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+.page{max-width:1480px;margin:auto;padding:40px 30px 70px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;margin:0 0 12px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:78ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(640px,1fr));gap:28px}
+.card{border:1px solid #d8d8d8;display:flex;flex-direction:column;background:#fff}
+.frame{position:relative;width:100%;aspect-ratio:16/10;background:#f6f6f6;overflow:hidden}
+.frame iframe{position:absolute;top:0;left:0;width:200%;height:200%;border:0;transform:scale(.5);transform-origin:top left}
+.meta{padding:10px 14px;display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee}
+.meta .n{font-weight:700;font-size:15px}
+.meta .d{font-size:13.5px;color:#555;flex:1}
+.meta a{font-size:13px;color:#075bde;white-space:nowrap}
+@media(max-width:720px){.page{padding:26px 18px 50px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Galaxy concept: ten iterations</h1>
+<p class="lede">The same animation in every tile: a sentence containing "free" steps left to right; green attention arrows reach back to earlier words; faint lines reach into a galaxy of word particles behind the page, where the freedom cluster lights up and the price cluster stays dim; context blocks fill the model box; a continuation generates below. Each tile is live. Open a version full-screen for a fair look; the iframes are scaled down.</p>
+<div class="grid">
+<div class="card"><div class="frame"><iframe src="v01-canvas-paper/index.html" loading="lazy" title="v01"></iframe></div><div class="meta"><span class="n">v01</span><span class="d">Canvas paper: parallax word particles on the site palette, editorial, ship-ready.</span><a href="v01-canvas-paper/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v02-threejs-galaxy/index.html" loading="lazy" title="v02"></iframe></div><div class="meta"><span class="n">v02</span><span class="d">Three.js dark galaxy: thousands of WebGL points, cluster bloom, camera drift.</span><a href="v02-threejs-galaxy/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v03-svg-minimal/index.html" loading="lazy" title="v03"></iframe></div><div class="meta"><span class="n">v03</span><span class="d">Pure SVG minimal: the concept with the least machinery, CSS drift only.</span><a href="v03-svg-minimal/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v04-dark-terminal/index.html" loading="lazy" title="v04"></iframe></div><div class="meta"><span class="n">v04</span><span class="d">Dark terminal: prompt-line sentence, phosphor galaxy, typed generation.</span><a href="v04-dark-terminal/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v05-ft-editorial/index.html" loading="lazy" title="v05"></iframe></div><div class="meta"><span class="n">v05</span><span class="d">FT editorial: heat-ramp attention weights, candidate chips before each generated word.</span><a href="v05-ft-editorial/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v06-parallax-depth/index.html" loading="lazy" title="v06"></iframe></div><div class="meta"><span class="n">v06</span><span class="d">Parallax depth: real perspective projection in canvas 2D, mouse parallax, paper tone.</span><a href="v06-parallax-depth/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v07-light-webgl/index.html" loading="lazy" title="v07"></iframe></div><div class="meta"><span class="n">v07</span><span class="d">Daylight galaxy: three.js depth and fog on the light paper palette, no space-black.</span><a href="v07-light-webgl/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v08-constellation/index.html" loading="lazy" title="v08"></iframe></div><div class="meta"><span class="n">v08</span><span class="d">Constellation: k-nearest word network, meaning regions traced like star signs.</span><a href="v08-constellation/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v09-dense-field/index.html" loading="lazy" title="v09"></iframe></div><div class="meta"><span class="n">v09</span><span class="d">Dense field: 5000+ particles, dots promoted to words near camera, murmuration lighting.</span><a href="v09-dense-field/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="v10-step-player/index.html" loading="lazy" title="v10"></iframe></div><div class="meta"><span class="n">v10</span><span class="d">Step player: named steps with captions, Prev/Next/Play, Transformer Explainer register.</span><a href="v10-step-player/index.html" target="_blank">open</a></div></div>
+</div>
+</div>
+</body>
+</html>

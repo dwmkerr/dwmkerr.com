@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Galaxy of Words</title>
+<style>
+  :root{
+    --bg:#faf9f6; --ink:#24292f; --muted:#6e7681; --faint:#d8d5cd; --accent:#1a7f37;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden}
+  canvas{position:fixed;inset:0;display:block}
+  #galaxy{z-index:0}
+  #overlay{z-index:2;pointer-events:none}
+  .stage{
+    position:relative;z-index:1;height:100%;max-width:860px;margin:0 auto;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    gap:clamp(14px,3.2vh,30px);padding:0 16px;
+  }
+  header{text-align:center}
+  header h1{font-size:17px;font-weight:650;margin:0 0 4px;letter-spacing:.01em}
+  header p{font-size:12px;color:var(--muted);margin:0}
+
+  .band-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.14em;margin-bottom:8px}
+
+  .sentence-band{height:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+  .sentence{display:flex;gap:14px;font-family:var(--mono);font-size:clamp(15px,2.4vw,20px)}
+  .word{color:var(--muted);padding:3px 6px;border-radius:6px;transition:color .3s,background .3s,box-shadow .3s;position:relative}
+  .word.hot{color:var(--accent);font-weight:700;background:rgba(26,127,55,.08);box-shadow:0 0 0 1px rgba(26,127,55,.35)}
+  .word.done{color:var(--ink)}
+
+  .model-box{
+    width:min(620px,92vw);height:128px;border:1.5px solid var(--faint);border-radius:16px;
+    background:rgba(250,249,246,.84);position:relative;padding:26px 14px 10px;
+    display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;
+  }
+  .model-box .tag{
+    position:absolute;top:8px;left:14px;font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.14em;
+  }
+  .chip{
+    font-family:var(--mono);font-size:11px;color:var(--ink);background:#f1efe9;
+    border:1px solid var(--faint);border-radius:5px;padding:2px 7px;line-height:1.5;
+    transition:transform .5s cubic-bezier(.22,.9,.3,1),opacity .5s;
+  }
+  .chip.fresh{box-shadow:0 0 0 1px rgba(26,127,55,.4)}
+
+  .gen-band{height:58px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  .gen-line{display:flex;gap:12px;font-family:var(--mono);font-size:clamp(14px,2.2vw,18px);min-height:30px;align-items:center}
+  .gen-word{color:var(--ink);opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s;padding:2px 4px;border-radius:5px}
+  .gen-word.show{opacity:1;transform:none}
+  .gen-word.hot{color:var(--accent);font-weight:700;background:rgba(26,127,55,.08)}
+  .gen-dim{color:var(--faint);font-family:var(--mono);font-size:15px}
+
+  .caption{height:40px;font-size:12.5px;color:var(--muted);text-align:center;max-width:560px;line-height:1.5}
+  .caption b{color:var(--ink);font-weight:600}
+  .caption .acc{color:var(--accent);font-weight:600}
+
+  .controls{display:flex;gap:10px;align-items:center}
+  .controls button{
+    font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--bg);
+    border:1px solid var(--faint);border-radius:7px;padding:6px 16px;cursor:pointer;
+  }
+  .controls button:hover{border-color:var(--muted)}
+  .controls button:active{transform:translateY(1px)}
+  .legend{font-size:10.5px;color:var(--muted);text-align:center}
+  .legend .arrow-key{color:var(--accent)}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<canvas id="galaxy"></canvas>
+<div class="stage">
+  <header>
+    <h1>A Galaxy of Words</h1>
+    <p>Everything the model knows, and how one sentence lights it up</p>
+  </header>
+
+  <div class="sentence-band">
+    <div class="band-label">input</div>
+    <div class="sentence" id="sentence"></div>
+  </div>
+
+  <div class="model-box" id="modelBox">
+    <span class="tag">the model &middot; context so far</span>
+  </div>
+
+  <div class="gen-band">
+    <div class="band-label">output</div>
+    <div class="gen-line" id="genLine"><span class="gen-dim" id="genDim">&hellip;</span></div>
+  </div>
+
+  <div class="caption" id="caption"></div>
+
+  <div class="controls">
+    <button id="btnPlay">Play</button>
+    <button id="btnStep">Step</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div class="legend"><span class="arrow-key">green arrows</span>: attention to earlier words only &middot; strengths illustrative</div>
+</div>
+<canvas id="overlay"></canvas>
+
+<script>
+(function(){
+"use strict";
+
+/* ------------------------------------------------------------------ */
+/* Vocabulary                                                          */
+/* ------------------------------------------------------------------ */
+
+var NEUTRAL = ("river mountain coffee window music garden bridge letter winter copper "+
+"harbor lantern meadow engine thunder velvet orchard pencil marble whisper "+
+"anchor ribbon castle shadow timber ember spiral canyon blanket compass "+
+"feather granite harvest island jacket kettle ladder magnet needle ocean "+
+"pepper quartz rocket saddle tunnel umbrella violet walnut helmet zephyr "+
+"ballad cinder dahlia echo fable glacier hollow ivory jungle kayak "+
+"lagoon mosaic nectar onyx parlor quiver raven sonnet trellis urchin "+
+"vapor willow xylem yonder zenith attic basin cellar dune estuary "+
+"fjord grove heath inlet knoll lichen marsh nook oasis prairie "+
+"quarry reef steppe thicket upland vale wharf yarn apple bread "+
+"cheese dinner eggs flour grape honey icing jam kale lemon "+
+"melon noodle olive peach quince radish sugar tomato udon vanilla "+
+"wheat yogurt zest ankle elbow finger heel iris jaw knee "+
+"lung muscle nerve palm rib spine thumb wrist bone cheek "+
+"brass chrome denim enamel felt gauze hemp linen nylon oak "+
+"pewter resin silk tin wool zinc amber beryl coral flint "+
+"april autumn dawn dusk evening friday january monday noon october "+
+"season sunday today tuesday week year blue crimson golden gray "+
+"indigo ivory jade khaki lilac maroon navy ochre pink russet "+
+"scarlet teal umber white yellow brisk calm damp eager faint "+
+"gentle hazy idle keen loud mild neat odd plain quick "+
+"rough soft tall vivid warm young carry dance evoke fetch "+
+"gather hover invite juggle kindle linger mingle notice ponder quell "+
+"roam saunter tumble usher wander yield banker doctor editor farmer "+
+"guide host icon judge keeper lawyer mayor nurse oracle pilot "+
+"queen rider sailor tailor usher violin drum flute harp oboe "+
+"piano tuba cello banjo chord lyric melody rhythm tempo verse").split(/\s+/);
+
+var CLUSTER_DEFS = [
+  { name:"liberty", count:430, cx:-0.62, cy:-0.30, cz:0.05, sigma:92,
+    words:["freedom","release","escape","liberty","parole","unchained","liberated",
+      "emancipated","untethered","acquittal","pardon","amnesty","exodus","deliverance",
+      "unbound","unshackled","exempt","independent","autonomy","sovereign","unfettered",
+      "redeemed","reprieve","bail","discharge","exonerate","absolve","emancipation",
+      "unconfined","at large","set loose","let go","walk free"] },
+  { name:"price", count:380, cx:0.63, cy:-0.32, cz:0.10, sigma:88,
+    words:["gratis","$0","no-cost","discount","bargain","complimentary","freebie",
+      "giveaway","coupon","rebate","sale","markdown","clearance","voucher","zero-price",
+      "free of charge","promo","sample","trial","comped","on the house","two-for-one",
+      "costless","cheap","deal","refund","gift","bonus","half-price","no fee"] },
+  { name:"prison", count:290, cx:-0.46, cy:0.42, cz:-0.15, sigma:78,
+    words:["prison","cell","bars","walls","jail","warden","inmate","guard","lockup",
+      "custody","confinement","captive","shackles","sentence","dungeon","detained",
+      "penitentiary","cage","chains","locked"] },
+  { name:"time", count:250, cx:0.49, cy:0.40, cz:0.05, sigma:76,
+    words:["after","before","later","soon","eventually","finally","years","decade",
+      "months","era","meanwhile","afterwards","since","then","awhile","someday",
+      "ages","long ago","at last","moment"] },
+  { name:"number", count:190, cx:0.04, cy:0.56, cz:0.34, sigma:66,
+    words:["ten","nine","twelve","dozen","hundred","thousand","few","several",
+      "countless","many","twenty","forty","half","single","double","score"] }
+];
+
+/* Full word table: neutral words then cluster words */
+var WORDS = NEUTRAL.slice();
+var clusterWordStart = [];
+CLUSTER_DEFS.forEach(function(c){
+  clusterWordStart.push(WORDS.length);
+  c.words.forEach(function(w){ WORDS.push(w); });
+});
+
+/* ------------------------------------------------------------------ */
+/* Particles                                                           */
+/* ------------------------------------------------------------------ */
+
+var N_NEUTRAL = 4100;
+var N = N_NEUTRAL;
+CLUSTER_DEFS.forEach(function(c){ N += c.count; });   /* 5640 total */
+
+var R = 640;                /* world radius */
+var bx = new Float32Array(N), by = new Float32Array(N), bz = new Float32Array(N);
+var dux = new Float32Array(N), duy = new Float32Array(N), duz = new Float32Array(N);
+var ph  = new Float32Array(N);
+var wi  = new Uint16Array(N);
+var cid = new Int8Array(N);         /* cluster id, -1 for neutral */
+var sxA = new Float32Array(N), syA = new Float32Array(N), sA = new Float32Array(N);
+var visA = new Uint8Array(N);
+
+var rng = (function(){ var s = 1234567; return function(){ s = (s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }; })();
+
+function gauss(){ return (rng()+rng()+rng()+rng()-2)*1.15; }
+
+var pi = 0;
+/* neutral: uniform-ish ball, denser at middle */
+for(var i=0;i<N_NEUTRAL;i++){
+  var u=rng()*2-1, th=rng()*Math.PI*2, rr=R*Math.cbrt(rng());
+  var s2=Math.sqrt(1-u*u);
+  bx[pi]=rr*s2*Math.cos(th); by[pi]=rr*u*0.82; bz[pi]=rr*s2*Math.sin(th);
+  cid[pi]=-1; wi[pi]=(rng()*NEUTRAL.length)|0; ph[pi]=rng()*6.283;
+  dux[pi]=0; duy[pi]=0; duz[pi]=0;
+  pi++;
+}
+/* clusters: gaussian blobs, outward unit vectors for the swell */
+var clusters = [];
+CLUSTER_DEFS.forEach(function(c, ci){
+  var cxw=c.cx*R, cyw=c.cy*R, czw=c.cz*R;
+  var members=[];
+  for(var k=0;k<c.count;k++){
+    var ox=gauss()*c.sigma, oy=gauss()*c.sigma*0.8, oz=gauss()*c.sigma;
+    bx[pi]=cxw+ox; by[pi]=cyw+oy; bz[pi]=czw+oz;
+    var d=Math.sqrt(ox*ox+oy*oy+oz*oz)||1;
+    dux[pi]=ox/d; duy[pi]=oy/d; duz[pi]=oz/d;
+    cid[pi]=ci; wi[pi]=clusterWordStart[ci]+((rng()*c.words.length)|0);
+    ph[pi]=rng()*6.283;
+    members.push(pi);
+    pi++;
+  }
+  /* indices sampled for the faint reach-lines */
+  var sample=[];
+  for(var m=0;m<34;m++) sample.push(members[(rng()*members.length)|0]);
+  clusters.push({ name:c.name, act:0, target:0, members:members, sample:sample });
+});
+var clusterByName={};
+clusters.forEach(function(c){ clusterByName[c.name]=c; });
+
+/* ------------------------------------------------------------------ */
+/* Word sprites (offscreen pre-render, ink + accent variants)          */
+/* ------------------------------------------------------------------ */
+
+var SPRITE_FS = 28, SPRITE_H = 36;
+var spriteInk = [], spriteAcc = [], spriteW = [];
+(function buildSprites(){
+  var font = "600 "+SPRITE_FS+"px ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
+  var meas = document.createElement("canvas").getContext("2d");
+  meas.font = font;
+  for(var w=0;w<WORDS.length;w++){
+    var txt = WORDS[w];
+    var tw = Math.ceil(meas.measureText(txt).width)+6;
+    spriteW[w]=tw;
+    var c1=document.createElement("canvas"); c1.width=tw; c1.height=SPRITE_H;
+    var g1=c1.getContext("2d"); g1.font=font; g1.textBaseline="middle";
+    g1.fillStyle="#24292f"; g1.fillText(txt,3,SPRITE_H/2);
+    spriteInk[w]=c1;
+    var c2=document.createElement("canvas"); c2.width=tw; c2.height=SPRITE_H;
+    var g2=c2.getContext("2d"); g2.font=font; g2.textBaseline="middle";
+    g2.fillStyle="#1a7f37"; g2.fillText(txt,3,SPRITE_H/2);
+    spriteAcc[w]=c2;
+  }
+})();
+
+/* ------------------------------------------------------------------ */
+/* Canvases                                                            */
+/* ------------------------------------------------------------------ */
+
+var gCan=document.getElementById("galaxy"), gCtx=gCan.getContext("2d");
+var oCan=document.getElementById("overlay"), oCtx=oCan.getContext("2d");
+var W=0,H=0,DPR=1,viewScale=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  [gCan,oCan].forEach(function(c){ c.width=W*DPR; c.height=H*DPR; c.style.width=W+"px"; c.style.height=H+"px"; });
+  gCtx.setTransform(DPR,0,0,DPR,0,0);
+  oCtx.setTransform(DPR,0,0,DPR,0,0);
+  viewScale=Math.max(0.6,Math.min(W,H)/760);
+  if(RM) renderAll();
+}
+window.addEventListener("resize",resize);
+
+/* ------------------------------------------------------------------ */
+/* Diagram data                                                        */
+/* ------------------------------------------------------------------ */
+
+var SENT=["The","prisoner","was","finally","set","free"];
+/* attention weights per input word, backwards only, illustrative */
+var ATT=[
+  [],
+  [{t:0,w:0.4}],
+  [{t:1,w:0.7},{t:0,w:0.2}],
+  [{t:2,w:0.5},{t:1,w:0.4},{t:0,w:0.15}],
+  [{t:1,w:0.6},{t:3,w:0.35},{t:2,w:0.3},{t:0,w:0.1}],
+  [{t:4,w:0.9},{t:1,w:0.85},{t:3,w:0.3},{t:2,w:0.15},{t:0,w:0.1}]
+];
+var STEPS=[
+  {kind:"in",idx:0,act:{},cap:"Each word is read in order and joins the context."},
+  {kind:"in",idx:1,act:{prison:1,liberty:0.2},cap:"<b>prisoner</b> lights the prison region of the vocabulary."},
+  {kind:"in",idx:2,act:{prison:0.25},cap:"Small words carry little meaning but still join the context."},
+  {kind:"in",idx:3,act:{time:0.8,prison:0.15},cap:"<b>finally</b> reaches toward the words about time."},
+  {kind:"in",idx:4,act:{liberty:0.25,price:0.25},cap:"<b>set</b> on its own could still go either way."},
+  {kind:"in",idx:5,act:{liberty:1,price:0.3},cap:"<b>free</b> attends back to <b>prisoner</b> and <b>set</b>: <span class='acc'>liberty</span>, not price."},
+  {kind:"gen",idx:0,word:"after",att:["free","set"],act:{time:0.9,liberty:0.3},cap:"Now the model writes, one word at a time."},
+  {kind:"gen",idx:1,word:"ten",att:["after","finally"],act:{number:0.9},cap:"Each new word attends to everything before it."},
+  {kind:"gen",idx:2,word:"years",att:["ten","after"],act:{time:0.85,number:0.3},cap:"Each new word then joins the context itself."},
+  {kind:"gen",idx:3,word:"inside.",att:["prisoner","free"],act:{prison:0.95},cap:"The loop continues until the model chooses to stop."}
+];
+var INITIAL_CAP="A sentence goes in. The model reads it one word at a time, always looking backwards, then writes.";
+
+/* ------------------------------------------------------------------ */
+/* DOM setup                                                           */
+/* ------------------------------------------------------------------ */
+
+var sentenceEl=document.getElementById("sentence");
+var boxEl=document.getElementById("modelBox");
+var genLineEl=document.getElementById("genLine");
+var genDimEl=document.getElementById("genDim");
+var capEl=document.getElementById("caption");
+var btnPlay=document.getElementById("btnPlay");
+var btnStep=document.getElementById("btnStep");
+var btnReset=document.getElementById("btnReset");
+
+var wordEls=SENT.map(function(w){
+  var s=document.createElement("span"); s.className="word"; s.textContent=w;
+  sentenceEl.appendChild(s); return s;
+});
+var chipEls=[];      /* in context order */
+var chipText=[];
+var genEls=[];
+
+function addChip(text, fromEl, animate){
+  var c=document.createElement("span"); c.className="chip"+(animate?" fresh":"");
+  c.textContent=text;
+  boxEl.appendChild(c);
+  chipEls.push(c); chipText.push(text.replace(/\.$/,""));
+  if(animate && fromEl){
+    var cr=c.getBoundingClientRect(), fr=fromEl.getBoundingClientRect();
+    var dx=(fr.left+fr.width/2)-(cr.left+cr.width/2);
+    var dy=(fr.top+fr.height/2)-(cr.top+cr.height/2);
+    c.style.transition="none";
+    c.style.transform="translate("+dx+"px,"+dy+"px) scale(1.15)";
+    c.style.opacity="0.4";
+    void c.offsetWidth;
+    c.style.transition="";
+    c.style.transform="";
+    c.style.opacity="";
+  }
+  setTimeout(function(){ c.classList.remove("fresh"); }, 900);
+  return c;
+}
+function addGenWord(text, show){
+  var s=document.createElement("span"); s.className="gen-word";
+  s.textContent=text;
+  genLineEl.insertBefore(s, genDimEl);
+  genEls.push(s);
+  if(show) requestAnimationFrame(function(){ s.classList.add("show"); });
+  else s.classList.add("show");
+  return s;
+}
+function chipFor(text){
+  var i=chipText.indexOf(text);
+  return i>=0?chipEls[i]:null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Animation state machine                                             */
+/* ------------------------------------------------------------------ */
+
+var RM=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var DUR=2300;
+var completed=0, active=false, t=0, mode="idle", allDone=false;
+var chipDropped=false, genShown=false;
+
+function setTargets(act){
+  clusters.forEach(function(c){ c.target=act[c.name]||0; });
+}
+function beginStep(i){
+  var st=STEPS[i];
+  active=true; t=0; chipDropped=false; genShown=false;
+  capEl.innerHTML=st.cap;
+  setTargets(st.act);
+  if(st.kind==="in"){
+    wordEls[st.idx].classList.add("hot");
+  } else {
+    genDimEl.style.display="none";
+    var el=addGenWord(st.word, !RM);
+    el.classList.add("hot");
+    genShown=true;
+  }
+}
+function stepHotEl(st){
+  return st.kind==="in" ? wordEls[st.idx] : genEls[st.idx];
+}
+function updateStepVisuals(i){
+  var st=STEPS[i];
+  if(t>=0.55 && !chipDropped){
+    chipDropped=true;
+    var src=stepHotEl(st);
+    addChip(st.kind==="in"?SENT[st.idx]:st.word, src, !RM);
+  }
+}
+function finalizeStep(i){
+  var st=STEPS[i];
+  if(st.kind==="in"){
+    wordEls[st.idx].classList.remove("hot");
+    wordEls[st.idx].classList.add("done");
+    if(!chipDropped) addChip(SENT[st.idx], null, false);
+  } else {
+    if(!genShown){ genDimEl.style.display="none"; addGenWord(st.word,false); genShown=true; }
+    genEls[st.idx].classList.remove("hot");
+    if(!chipDropped) addChip(st.word, null, false);
+  }
+  chipDropped=false;
+  active=false;
+  completed=i+1;
+  if(completed>=STEPS.length){
+    allDone=true; mode="idle";
+    btnPlay.textContent="Replay";
+    /* closing state: hold the money shot */
+    setTargets({liberty:0.6,price:0.15});
+    capEl.innerHTML="Same word, two galaxies. The words before <b>free</b> decided which one lit up.";
+  }
+}
+function resetAll(){
+  mode="idle"; active=false; t=0; completed=0; allDone=false;
+  wordEls.forEach(function(e){ e.classList.remove("hot","done"); });
+  chipEls.forEach(function(e){ e.remove(); });
+  chipEls=[]; chipText=[];
+  genEls.forEach(function(e){ e.remove(); });
+  genEls=[];
+  genDimEl.style.display="";
+  capEl.innerHTML=INITIAL_CAP;
+  btnPlay.textContent="Play";
+  clusters.forEach(function(c){ c.target=0; if(RM) c.act=0; });
+  if(RM) renderAll();
+}
+
+btnPlay.addEventListener("click",function(){
+  if(RM){
+    if(allDone){ resetAll(); }
+    jumpToEnd(); renderAll(); return;
+  }
+  if(mode==="play"){ mode="idle"; btnPlay.textContent="Play"; return; }
+  if(allDone) resetAll();
+  mode="play"; btnPlay.textContent="Pause";
+  if(!active && completed<STEPS.length) beginStep(completed);
+});
+btnStep.addEventListener("click",function(){
+  if(allDone) return;
+  if(RM){
+    beginStep(completed); t=1; updateStepVisuals(completed);
+    var i=completed; finalizeStep(i);
+    clusters.forEach(function(c){ c.act=c.target; });
+    renderAll(); return;
+  }
+  if(active){ mode="stepping"; return; }
+  beginStep(completed); mode="stepping";
+});
+btnReset.addEventListener("click",resetAll);
+
+function jumpToEnd(){
+  while(completed<STEPS.length){
+    beginStep(completed); t=1; updateStepVisuals(completed);
+    finalizeStep(completed);
+  }
+  clusters.forEach(function(c){ c.act=c.target; });
+}
+
+/* ------------------------------------------------------------------ */
+/* Galaxy render                                                       */
+/* ------------------------------------------------------------------ */
+
+var CD=1000, F=720;
+var thr=1.15, P_TARGET=240;
+var promoted=new Int32Array(600), promotedA=new Float32Array(600);
+
+var inkFams=[], accFams=[], midFams=[];
+(function(){
+  var alphas=[0.05,0.1,0.16,0.24,0.33,0.44];
+  var alphasHot=[0.18,0.3,0.42,0.55,0.7,0.85];
+  for(var k=0;k<6;k++){
+    inkFams.push("rgba(36,41,47,"+alphas[k]+")");
+    midFams.push("rgba(31,100,54,"+alphasHot[k]*0.8+")");
+    accFams.push("rgba(26,127,55,"+alphasHot[k]+")");
+  }
+})();
+var bucketIdx=[], bucketCnt=new Int32Array(18);
+for(var b=0;b<18;b++) bucketIdx.push(new Int32Array(N));
+
+function renderGalaxy(T){
+  gCtx.clearRect(0,0,W,H);
+  var ay=0.14*Math.sin(T*0.00005), ax=0.08*Math.sin(T*0.000032+2);
+  var cy=Math.cos(ay), sy=Math.sin(ay), cx2=Math.cos(ax), sx2=Math.sin(ax);
+  var cxs=W/2, cys=H/2;
+  var vs=viewScale;
+  bucketCnt.fill(0);
+  var pCount=0;
+  var cact=[clusters[0].act,clusters[1].act,clusters[2].act,clusters[3].act,clusters[4].act];
+
+  for(var i=0;i<N;i++){
+    var ci=cid[i];
+    var a_c=ci>=0?cact[ci]:0;
+    /* drift */
+    var p=ph[i];
+    var px=bx[i]+9*Math.sin(T*0.00025+p);
+    var py=by[i]+9*Math.cos(T*0.0002+p*1.7);
+    var pz=bz[i];
+    if(a_c>0.01){
+      var amp=a_c*(13+11*Math.sin(T*0.0016+p*6));
+      px+=dux[i]*amp; py+=duy[i]*amp; pz+=duz[i]*amp;
+    }
+    /* rotate + project */
+    var x1=px*cy+pz*sy, z1=-px*sy+pz*cy;
+    var y2=py*cx2-z1*sx2, z2=py*sx2+z1*cx2;
+    var d=z2+CD;
+    if(d<120){ visA[i]=0; continue; }
+    var s=F/d;
+    var sx=cxs+x1*s*vs, syp=cys+y2*s*vs;
+    if(sx<-30||sx>W+30||syp<-20||syp>H+20){ visA[i]=0; continue; }
+    visA[i]=1; sxA[i]=sx; syA[i]=syp; sA[i]=s;
+
+    var aBase=Math.min(1,Math.max(0,(s-0.5)/1.3))*0.42+0.05;
+    var alpha=Math.min(0.95,aBase+a_c*0.5);
+
+    /* promotion to word */
+    var effS=s*(1+0.9*a_c);
+    var wA=0;
+    if(effS>thr-0.25 && pCount<580){
+      wA=Math.min(1,Math.max(0,(effS-thr)/0.25));
+      if(wA>0.02){
+        promoted[pCount]=i; promotedA[pCount]=wA*alpha*1.9; pCount++;
+        alpha*=(1-0.85*wA);
+      }
+    }
+    /* bucket the dot */
+    var fam = a_c>0.5?2 : (a_c>0.12?1:0);
+    var lvl=Math.min(5,(alpha*7)|0);
+    var bi=fam*6+lvl;
+    bucketIdx[bi][bucketCnt[bi]++]=i;
+  }
+
+  /* adapt the promotion threshold toward the target count */
+  thr*=1+0.04*Math.max(-0.5,Math.min(0.5,(pCount-P_TARGET)/P_TARGET));
+  thr=Math.max(0.7,Math.min(2.4,thr));
+
+  /* dots, batched by color family and alpha level */
+  for(var bb=0;bb<18;bb++){
+    var cnt=bucketCnt[bb];
+    if(!cnt) continue;
+    var fam2=(bb/6)|0;
+    gCtx.fillStyle = fam2===0?inkFams[bb%6] : fam2===1?midFams[bb%6] : accFams[bb%6];
+    var arr=bucketIdx[bb];
+    for(var j=0;j<cnt;j++){
+      var ii=arr[j];
+      var cc=cid[ii];
+      var sz=((cc>=0&&cact[cc]>0.3)||sA[ii]>1.6)?2:1;
+      gCtx.fillRect(sxA[ii],syA[ii],sz,sz);
+    }
+  }
+
+  /* promoted words, far to near */
+  var order=[];
+  for(var q=0;q<pCount;q++) order.push(q);
+  order.sort(function(a,b2){ return sA[promoted[a]]-sA[promoted[b2]]; });
+  for(var o=0;o<order.length;o++){
+    var k2=order[o], idx=promoted[k2];
+    var alphaW=Math.min(0.9,promotedA[k2]);
+    if(alphaW<=0.02) continue;
+    var sc=sA[idx];
+    var fontPx=6.5*sc*Math.max(0.85,Math.min(1.15,vs));
+    var scale=fontPx/SPRITE_FS;
+    var wIdx=wi[idx];
+    var dw=spriteW[wIdx]*scale, dh=SPRITE_H*scale;
+    var dxp=sxA[idx]-dw/2, dyp=syA[idx]-dh/2;
+    var mix=cid[idx]>=0?cact[cid[idx]]:0;
+    if(mix<0.98){
+      gCtx.globalAlpha=alphaW*(1-mix*0.85);
+      gCtx.drawImage(spriteInk[wIdx],dxp,dyp,dw,dh);
+    }
+    if(mix>0.02){
+      gCtx.globalAlpha=alphaW*mix;
+      gCtx.drawImage(spriteAcc[wIdx],dxp,dyp,dw,dh);
+    }
+  }
+  gCtx.globalAlpha=1;
+}
+
+/* ------------------------------------------------------------------ */
+/* Overlay: attention arrows + reach lines                             */
+/* ------------------------------------------------------------------ */
+
+function anchorTop(el){ var r=el.getBoundingClientRect(); return [r.left+r.width/2, r.top-3]; }
+function anchorBottom(el){ var r=el.getBoundingClientRect(); return [r.left+r.width/2, r.bottom+3]; }
+
+function drawArrow(x1,y1,x2,y2,w,prog,alpha,up){
+  var mx=(x1+x2)/2;
+  var lift=(up?-1:1)*(20+Math.abs(x2-x1)*0.18);
+  var cpy=(up? Math.min(y1,y2)+lift : (y1+y2)/2+lift);
+  oCtx.strokeStyle="rgba(26,127,55,"+(alpha*(0.25+0.6*w)).toFixed(3)+")";
+  oCtx.lineWidth=1+2.4*w;
+  oCtx.lineCap="round";
+  var len=Math.hypot(x2-x1,y2-y1)*1.25+40;
+  oCtx.setLineDash([len*prog,len]);
+  oCtx.beginPath();
+  oCtx.moveTo(x1,y1);
+  oCtx.quadraticCurveTo(mx,cpy,x2,y2);
+  oCtx.stroke();
+  oCtx.setLineDash([]);
+  if(prog>0.92){
+    /* arrowhead pointing into the earlier word */
+    var tx=x2-mx, ty=y2-cpy;
+    var tl=Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+    var hs=3.5+3*w;
+    oCtx.fillStyle="rgba(26,127,55,"+(alpha*(0.3+0.6*w)).toFixed(3)+")";
+    oCtx.beginPath();
+    oCtx.moveTo(x2,y2);
+    oCtx.lineTo(x2-tx*hs-ty*hs*0.55, y2-ty*hs+tx*hs*0.55);
+    oCtx.lineTo(x2-tx*hs+ty*hs*0.55, y2-ty*hs-tx*hs*0.55);
+    oCtx.closePath();
+    oCtx.fill();
+  }
+}
+
+function drawStepOverlay(stepIdx, tt, fade){
+  var st=STEPS[stepIdx];
+  var ap=Math.min(1,Math.max(0,(tt-0.08)/0.5));
+  var lp=Math.min(1,Math.max(0,(tt-0.12)/0.4));
+  var hot=stepHotEl(st);
+  if(!hot) return;
+
+  /* attention arrows, backwards only */
+  if(st.kind==="in"){
+    var from=anchorTop(wordEls[st.idx]);
+    ATT[st.idx].forEach(function(a){
+      var to=anchorTop(wordEls[a.t]);
+      drawArrow(from[0],from[1],to[0],to[1],a.w,ap,fade,true);
+    });
+  } else {
+    var fromG=anchorTop(genEls[st.idx]);
+    st.att.forEach(function(txt,k){
+      var chip=chipFor(txt);
+      if(!chip) return;
+      var to=anchorBottom(chip);
+      drawArrow(fromG[0],fromG[1],to[0],to[1],0.75-k*0.3,ap,fade*0.9,true);
+    });
+  }
+
+  /* faint reach lines into the galaxy */
+  if(lp>0.01){
+    var src=anchorBottom(hot);
+    if(st.kind==="gen") src=anchorTop(hot);
+    clusters.forEach(function(c){
+      var str=st.act[c.name]||0;
+      if(str<=0.02) return;
+      var la=0.075*str*lp*fade;
+      if(la<=0.004) return;
+      oCtx.strokeStyle = str>0.5 ? "rgba(26,127,55,"+la.toFixed(4)+")"
+                                 : "rgba(110,118,129,"+la.toFixed(4)+")";
+      oCtx.lineWidth=0.7;
+      oCtx.beginPath();
+      for(var m=0;m<c.sample.length;m++){
+        var idx=c.sample[m];
+        if(!visA[idx]) continue;
+        oCtx.moveTo(src[0],src[1]);
+        oCtx.lineTo(sxA[idx],syA[idx]);
+      }
+      oCtx.stroke();
+    });
+  }
+}
+
+function renderOverlay(){
+  oCtx.clearRect(0,0,W,H);
+  if(active && completed<STEPS.length){
+    var fade=t>0.9?(1-t)*10:1;
+    drawStepOverlay(completed,t,Math.max(0,fade));
+  } else if(allDone){
+    drawStepOverlay(5,1,0.55);           /* hold the money shot: free, backwards */
+  } else if(completed>0){
+    drawStepOverlay(completed-1,1,RM?0.8:0.35);  /* faint trace of the last step */
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Main loop                                                           */
+/* ------------------------------------------------------------------ */
+
+function updateActivations(dt){
+  clusters.forEach(function(c){
+    var k=c.target>c.act?Math.min(1,dt*0.0028):Math.min(1,dt*0.0011);
+    c.act+=(c.target-c.act)*k;
+    if(Math.abs(c.act-c.target)<0.004) c.act=c.target;
+  });
+}
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(64,now-last); last=now;
+  updateActivations(dt);
+  if(active && (mode==="play"||mode==="stepping")){
+    t+=dt/DUR;
+    if(t>=1){
+      t=1; updateStepVisuals(completed);
+      finalizeStep(completed);
+      t=0;
+      if(mode==="stepping"){ mode="idle"; }
+      else if(mode==="play" && completed<STEPS.length){ beginStep(completed); }
+    } else {
+      updateStepVisuals(completed);
+    }
+  }
+  renderGalaxy(now);
+  renderOverlay();
+  requestAnimationFrame(frame);
+}
+
+function renderAll(){
+  /* a few passes let the adaptive promotion threshold settle for a static frame */
+  for(var k=0;k<6;k++) renderGalaxy(8000);
+  renderOverlay();
+}
+
+resize();
+capEl.innerHTML=INITIAL_CAP;
+
+if(RM){
+  /* no motion: land on the final state, controls re-render static frames */
+  jumpToEnd();
+  renderAll();
+} else {
+  requestAnimationFrame(frame);
+}
+
+})();
+</script>
+</body>
+</html>

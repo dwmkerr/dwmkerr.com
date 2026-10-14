@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daylight Galaxy</title>
+<style>
+  :root{
+    --bg:#faf9f6;
+    --ink:#24292f;
+    --muted:#6e7681;
+    --faint:#d8d5cd;
+    --accent:#1a7f37;
+    --amber:#e8871e;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    overflow:hidden;
+  }
+  #gl{position:fixed;inset:0;display:block}
+  body.no-webgl #gl{display:none}
+  #fallback-note{
+    display:none;position:fixed;left:14px;bottom:12px;
+    font:10px/1.4 var(--mono);color:var(--muted);letter-spacing:.04em;
+  }
+  body.no-webgl #fallback-note{display:block}
+
+  #stage{
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:clamp(18px,4.5vh,44px);
+    padding:16px;
+    pointer-events:none;
+  }
+  .band{width:min(760px,94vw);pointer-events:none}
+  .band-label{
+    font:10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;
+    color:var(--muted);opacity:.75;margin-bottom:10px;
+  }
+
+  /* ---- top band: sentence + attention arcs ---- */
+  .sentence-wrap{position:relative;padding-top:74px}
+  #arcs{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+  #sentence{
+    display:flex;flex-wrap:wrap;gap:0 14px;justify-content:center;
+    font:600 clamp(20px,3.4vw,30px)/1.3 var(--sans);
+  }
+  .w{
+    color:var(--faint);
+    padding:1px 5px;border-radius:5px;
+    transition:color .35s ease, background-color .35s ease, box-shadow .35s ease;
+  }
+  .w.done{color:var(--ink)}
+  .w.cur{
+    color:var(--ink);
+    background:rgba(26,127,55,.12);
+    box-shadow:0 0 0 1px rgba(26,127,55,.35);
+  }
+  .arc{
+    fill:none;stroke:var(--accent);stroke-linecap:round;
+    opacity:0;animation:arcIn .45s ease forwards;
+  }
+  @keyframes arcIn{to{opacity:var(--o,0.6)}}
+  .arrowhead{fill:var(--accent)}
+
+  /* ---- middle band: the model ---- */
+  .band-model{display:flex;flex-direction:column;align-items:center}
+  #modelbox{
+    width:min(480px,88vw);min-height:96px;
+    border:1.5px solid rgba(36,41,47,.55);
+    border-radius:16px;
+    background:rgba(250,249,246,.55);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+    padding:14px 16px 10px;
+    position:relative;
+    transition:box-shadow .5s ease;
+  }
+  #modelbox.working{box-shadow:0 0 0 3px rgba(26,127,55,.10),0 2px 14px rgba(36,41,47,.08)}
+  .model-name{
+    position:absolute;top:-8px;left:18px;
+    font:10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;
+    color:var(--muted);background:var(--bg);padding:0 6px;
+  }
+  #ctx{display:flex;flex-wrap:wrap;gap:6px;min-height:46px;align-content:flex-start}
+  .chip{
+    font:11px/1 var(--mono);color:var(--ink);
+    border:1px solid var(--faint);border-radius:4px;
+    background:rgba(255,255,255,.65);
+    padding:5px 7px;
+    opacity:0;transform:translateY(-16px);
+    transition:opacity .4s ease,transform .45s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .chip.in{opacity:1;transform:translateY(0)}
+  .chip.gen{border-color:rgba(26,127,55,.45);color:var(--accent)}
+  #ctx-hint{
+    font:10px/1 var(--mono);color:var(--muted);opacity:.65;
+    margin-top:8px;letter-spacing:.04em;
+  }
+
+  /* ---- bottom band: generation ---- */
+  #gen{
+    display:flex;flex-wrap:wrap;gap:0 12px;justify-content:center;min-height:38px;
+    font:500 clamp(17px,2.6vw,24px)/1.4 var(--mono);
+  }
+  .gw{
+    opacity:0;transform:translateY(8px);color:var(--ink);
+    padding:1px 4px;border-radius:5px;
+    transition:opacity .4s ease,transform .4s ease,background-color .35s ease,box-shadow .35s ease;
+  }
+  .gw.in{opacity:1;transform:translateY(0)}
+  .gw.cur{background:rgba(26,127,55,.12);box-shadow:0 0 0 1px rgba(26,127,55,.35)}
+  .band-output .band-label{text-align:center}
+  .band-input .band-label{text-align:center}
+
+  /* ---- caption + controls ---- */
+  #caption{
+    width:min(620px,92vw);text-align:center;
+    font:12px/1.55 var(--sans);color:var(--muted);
+  }
+  #caption .note{font:10px/1.6 var(--mono);opacity:.8;display:block;margin-top:3px}
+  #controls{display:flex;gap:8px;pointer-events:auto}
+  #controls button{
+    font:12px var(--mono);color:var(--ink);
+    background:rgba(255,255,255,.7);
+    border:1px solid var(--faint);border-radius:6px;
+    padding:7px 16px;cursor:pointer;
+    transition:border-color .2s ease,color .2s ease;
+  }
+  #controls button:hover{border-color:var(--accent);color:var(--accent)}
+  #controls button:disabled{opacity:.4;cursor:default}
+
+  body.rm *,body.noanim *{transition:none !important;animation-duration:0s !important}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fallback-note">galaxy view unavailable in this browser, diagram only</div>
+
+<main id="stage">
+  <section class="band band-input">
+    <div class="band-label">input</div>
+    <div class="sentence-wrap">
+      <svg id="arcs"></svg>
+      <div id="sentence"></div>
+    </div>
+  </section>
+
+  <section class="band band-model">
+    <div id="modelbox">
+      <div class="model-name">the model</div>
+      <div id="ctx"></div>
+      <div id="ctx-hint">context so far</div>
+    </div>
+  </section>
+
+  <section class="band band-output">
+    <div class="band-label">output</div>
+    <div id="gen"></div>
+  </section>
+
+  <div id="caption">
+    When the model reads "free", attention back to "prisoner" and "set" lights up the
+    liberty meaning in its word galaxy, and the bargain meaning barely flickers.
+    <span class="note">arrows look backwards only &middot; weights illustrative &middot; words stand in for tokens</span>
+  </div>
+
+  <div id="controls">
+    <button id="btn-play">play</button>
+    <button id="btn-step">step</button>
+    <button id="btn-reset">reset</button>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (RM) document.body.classList.add("rm");
+
+/* ============================= data ============================= */
+
+var INPUT = ["The","prisoner","was","finally","set","free"];
+var OUTPUT = ["after","ten","years","inside."];
+
+/* illustrative attention: [targetIndex, strength], backwards only */
+var ATTN = {
+  1:[[0,0.50]],
+  2:[[1,0.70],[0,0.20]],
+  3:[[2,0.45],[1,0.50]],
+  4:[[1,0.60],[3,0.35],[2,0.25]],
+  5:[[4,0.90],[1,0.85],[3,0.30],[2,0.20],[0,0.15]]
+};
+
+var LIB_C   = {x:-58, y: 22, z:-150};
+var PRICE_C = {x: 62, y:-18, z:-170};
+
+var REGION = {
+  "The":     [-18, 42,-205],
+  "prisoner":[-46, 30,-142],
+  "was":     [ 28, 36,-212],
+  "finally": [-72,-28,-232],
+  "set":     [-38,  8,-158],
+  "free":    [LIB_C.x, LIB_C.y, LIB_C.z],
+  "after":   [ 12,-42,-192],
+  "ten":     [ 74, 28,-222],
+  "years":   [-88,  4,-262],
+  "inside":  [-50, 16,-152]
+};
+
+/* per step galaxy targets */
+var STEPS = [
+  {w:"The",      band:"in",  idx:0, lib:0.00, price:0.00},
+  {w:"prisoner", band:"in",  idx:1, lib:0.22, price:0.00},
+  {w:"was",      band:"in",  idx:2, lib:0.16, price:0.00},
+  {w:"finally",  band:"in",  idx:3, lib:0.12, price:0.00},
+  {w:"set",      band:"in",  idx:4, lib:0.30, price:0.05},
+  {w:"free",     band:"in",  idx:5, lib:1.00, price:0.16, money:true},
+  {w:"after",    band:"out", idx:0, lib:0.55, price:0.08},
+  {w:"ten",      band:"out", idx:1, lib:0.48, price:0.06},
+  {w:"years",    band:"out", idx:2, lib:0.45, price:0.05},
+  {w:"inside.",  band:"out", idx:3, lib:0.60, price:0.04, regionKey:"inside"}
+];
+
+var LIBERTY_WORDS = ["freedom","release","escape","liberty","parole","unchained",
+  "emancipated","liberated","acquitted","pardon","amnesty","unshackled",
+  "exonerated","let go","at large","walk free"];
+var PRICE_WORDS = ["gratis","$0","no-cost","discount","bargain","complimentary",
+  "freebie","giveaway","zero-cost","on the house","coupon","sale",
+  "no charge","free trial","refund","markdown"];
+var JUSTICE_WORDS = ["cell","warden","verdict","court","sentence","bars","gate"];
+var NOISE_WORDS = ["river","music","window","quantum","apple","seven","letter",
+  "garden","engine","cloud","paper","number","story","winter","bridge","signal",
+  "memory","orbit","pattern","coffee","silver","thread","margin","harbor","pixel",
+  "lantern","meadow","circuit","whisper","granite","velvet","saffron","ladder",
+  "comet","tunnel","salt","hollow","ember","drift","quartz","ribbon","anchor",
+  "petal","static","crayon","fathom","lichen","sonnet","gravel","plume","tide",
+  "borrow","kindle","mirror","summit","fable","copper","needle","vapor","sketch",
+  "tundra","parcel","glimmer","mast","cinder","woven","alloy","prism","dune",
+  "clover","beacon","marrow","sift","tether","grain","halo","murmur","basalt","wick"];
+
+/* ============================= DOM build ============================= */
+
+var sentenceEl = document.getElementById("sentence");
+var genEl = document.getElementById("gen");
+var ctxEl = document.getElementById("ctx");
+var arcsSvg = document.getElementById("arcs");
+var modelbox = document.getElementById("modelbox");
+var wordEls = [], genEls = [];
+
+INPUT.forEach(function(w){
+  var s = document.createElement("span");
+  s.className = "w"; s.textContent = w;
+  sentenceEl.appendChild(s); wordEls.push(s);
+});
+OUTPUT.forEach(function(w){
+  var s = document.createElement("span");
+  s.className = "gw"; s.textContent = w;
+  genEl.appendChild(s); genEls.push(s);
+});
+
+function addChip(word, isGen){
+  var c = document.createElement("span");
+  c.className = "chip" + (isGen ? " gen" : "");
+  c.textContent = word;
+  ctxEl.appendChild(c);
+  /* force layout so the transition runs */
+  void c.offsetWidth;
+  c.classList.add("in");
+}
+
+/* ---- attention arcs (SVG, backwards only) ---- */
+var ARC_DEFS = '<defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="8" refX="7" refY="4" orient="auto"><path class="arrowhead" d="M0,0 L8,4 L0,8 z"></path></marker></defs>';
+
+function clearArcs(){ arcsSvg.innerHTML = ARC_DEFS; }
+clearArcs();
+
+function drawArcs(idx){
+  clearArcs();
+  var pairs = ATTN[idx];
+  if (!pairs) return;
+  var sr = arcsSvg.getBoundingClientRect();
+  var cr = wordEls[idx].getBoundingClientRect();
+  var x1 = cr.left + cr.width/2 - sr.left;
+  var y1 = cr.top - sr.top - 5;
+  pairs.forEach(function(p, k){
+    var j = p[0], str = p[1];
+    var tr = wordEls[j].getBoundingClientRect();
+    var x2 = tr.left + tr.width/2 - sr.left;
+    var y2 = tr.top - sr.top - 5;
+    var lift = Math.min(58, 14 + Math.abs(x1-x2)*0.22) + k*3;
+    var path = document.createElementNS("http://www.w3.org/2000/svg","path");
+    path.setAttribute("d",
+      "M "+x1+" "+y1+" Q "+((x1+x2)/2)+" "+(Math.min(y1,y2)-lift)+" "+x2+" "+y2);
+    path.setAttribute("class","arc");
+    path.setAttribute("stroke-width",(0.8 + str*2.4).toFixed(2));
+    path.setAttribute("marker-end","url(#ah)");
+    path.style.setProperty("--o",(0.25 + str*0.6).toFixed(2));
+    path.style.animationDelay = (k*60)+"ms";
+    arcsSvg.appendChild(path);
+  });
+}
+
+/* ============================= galaxy (three.js r128) ============================= */
+
+var gx = null;   /* galaxy handle, null when WebGL is unavailable */
+
+function rand(a,b){ return a + Math.random()*(b-a); }
+function gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)/1.5; }
+
+function initGalaxy(){
+  if (!window.THREE) return null;
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: document.getElementById("gl"),
+      antialias: true, alpha: false
+    });
+  } catch(e){ return null; }
+
+  var PR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(PR);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0xfaf9f6, 1);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 600);
+  camera.position.set(0,0,0);
+
+  var PAPER = new THREE.Color(0xfaf9f6);
+  var INK_FAINT = new THREE.Color(0xc9c4b8);   /* warm grey-brown, lighter than --faint on screen */
+  var INK_MUTED = new THREE.Color(0x857f72);   /* grey-brown ink */
+  var GREEN = new THREE.Color(0x1a7f37);
+  var AMBER = new THREE.Color(0xe8871e);
+
+  var shared = {
+    uTime:      {value:0},
+    uSpot:      {value:new THREE.Vector3(0,0,-9999)},
+    uSpotStr:   {value:0},
+    uLiberty:   {value:0},
+    uPrice:     {value:0},
+    uPaper:     {value:PAPER},
+    uInkFaint:  {value:INK_FAINT},
+    uInkMuted:  {value:INK_MUTED},
+    uGreen:     {value:GREEN},
+    uAmber:     {value:AMBER},
+    uPR:        {value:PR}
+  };
+
+  /* ---------- dots ---------- */
+  var N = 2000;
+  var dp = new Float32Array(N*3), ds = new Float32Array(N),
+      dseed = new Float32Array(N), dcl = new Float32Array(N);
+  for (var i=0;i<N;i++){
+    var cl = 0, x, y, z;
+    if (i < 200){ cl = 1;
+      x = LIB_C.x + gauss()*20; y = LIB_C.y + gauss()*13; z = LIB_C.z + gauss()*18;
+    } else if (i < 400){ cl = 2;
+      x = PRICE_C.x + gauss()*20; y = PRICE_C.y + gauss()*13; z = PRICE_C.z + gauss()*18;
+    } else {
+      z = rand(-85,-310); var s = -z;
+      x = rand(-0.72,0.72)*s; y = rand(-0.42,0.42)*s;
+    }
+    dp[i*3]=x; dp[i*3+1]=y; dp[i*3+2]=z;
+    ds[i] = cl ? rand(1.3,2.4) : rand(0.9,2.2);
+    dseed[i] = Math.random()*100;
+    dcl[i] = cl;
+  }
+  var dgeo = new THREE.BufferGeometry();
+  dgeo.setAttribute("position", new THREE.BufferAttribute(dp,3));
+  dgeo.setAttribute("aSize",    new THREE.BufferAttribute(ds,1));
+  dgeo.setAttribute("aSeed",    new THREE.BufferAttribute(dseed,1));
+  dgeo.setAttribute("aCluster", new THREE.BufferAttribute(dcl,1));
+
+  var dotsMat = new THREE.ShaderMaterial({
+    uniforms: shared,
+    transparent: true, depthWrite: false,
+    vertexShader: [
+      "attribute float aSize; attribute float aSeed; attribute float aCluster;",
+      "uniform float uTime; uniform float uPR; uniform vec3 uSpot;",
+      "varying float vDepth; varying float vCluster; varying float vSeed; varying float vSpotW;",
+      "void main(){",
+      "  vec3 p = position;",
+      "  p.x += sin(uTime*0.11 + aSeed*17.0)*1.6;",
+      "  p.y += cos(uTime*0.09 + aSeed*23.0)*1.3;",
+      "  p.z += sin(uTime*0.07 + aSeed*11.0)*1.2;",
+      "  float d = distance(p, uSpot);",
+      "  vSpotW = exp(-d*d/(26.0*26.0));",
+      "  vec4 mv = modelViewMatrix * vec4(p,1.0);",
+      "  vDepth = -mv.z;",
+      "  gl_PointSize = clamp(aSize * (340.0/vDepth) * uPR, 1.0, 10.0);",
+      "  gl_Position = projectionMatrix * mv;",
+      "  vCluster = aCluster; vSeed = aSeed;",
+      "}"
+    ].join("\n"),
+    fragmentShader: [
+      "uniform vec3 uPaper; uniform vec3 uInkFaint; uniform vec3 uInkMuted;",
+      "uniform vec3 uGreen; uniform vec3 uAmber;",
+      "uniform float uLiberty; uniform float uPrice; uniform float uSpotStr;",
+      "varying float vDepth; varying float vCluster; varying float vSeed; varying float vSpotW;",
+      "void main(){",
+      "  vec2 q = gl_PointCoord - 0.5;",
+      "  float disc = smoothstep(0.5, 0.16, length(q));",
+      "  if (disc < 0.02) discard;",
+      "  vec3 col = mix(uInkFaint, uInkMuted, fract(vSeed*7.31));",
+      "  float a = 0.45;",
+      "  float glow = 0.0;",
+      "  if (vCluster > 1.5){ glow = uPrice; col = mix(col, uAmber, glow*0.85); }",
+      "  else if (vCluster > 0.5){ glow = uLiberty; col = mix(col, uGreen, glow*0.85); }",
+      "  float sw = vSpotW * uSpotStr;",
+      "  col = mix(col, uInkMuted*0.72, sw*0.8);",
+      "  a += glow*0.45 + sw*0.35;",
+      "  float fog = smoothstep(70.0, 320.0, vDepth);",
+      "  col = mix(col, uPaper, fog*0.85);",
+      "  a *= (1.0 - fog*0.9);",
+      "  gl_FragColor = vec4(col, a*disc);",
+      "}"
+    ].join("\n")
+  });
+  var dots = new THREE.Points(dgeo, dotsMat);
+  dots.frustumCulled = false;
+  scene.add(dots);
+
+  /* ---------- word labels (texture atlas quads) ---------- */
+  var labels = [];
+  function place(words, center, spread, cl, s0, s1){
+    words.forEach(function(w){
+      labels.push({
+        t:w, cl:cl,
+        x:center.x + gauss()*spread.x,
+        y:center.y + gauss()*spread.y,
+        z:center.z + gauss()*spread.z,
+        size:rand(s0,s1)
+      });
+    });
+  }
+  place(LIBERTY_WORDS, LIB_C,   {x:19,y:12,z:16}, 1, 1.15, 1.6);
+  place(PRICE_WORDS,   PRICE_C, {x:19,y:12,z:16}, 2, 1.15, 1.6);
+  place(JUSTICE_WORDS, {x:-46,y:30,z:-142}, {x:12,y:8,z:10}, 0, 0.85, 1.1);
+  NOISE_WORDS.forEach(function(w){
+    var z = rand(-95,-300), s = -z;
+    labels.push({ t:w, cl:0,
+      x:rand(-0.68,0.68)*s, y:rand(-0.4,0.4)*s, z:z, size:rand(0.75,1.2) });
+  });
+
+  /* atlas */
+  var AW = 2048, AH = 1024;
+  var atlasCanvas = document.createElement("canvas");
+  atlasCanvas.width = AW; atlasCanvas.height = AH;
+  var g = atlasCanvas.getContext("2d");
+  g.fillStyle = "#ffffff";
+  g.textBaseline = "middle";
+  g.font = '500 32px ui-monospace, "SF Mono", Menlo, monospace';
+  var uvMap = {}, ax = 4, ay = 26, rowH = 46, boxH = 40;
+  var unique = {};
+  labels.forEach(function(l){ unique[l.t] = true; });
+  Object.keys(unique).forEach(function(w){
+    var tw = Math.ceil(g.measureText(w).width) + 10;
+    if (ax + tw > AW - 4){ ax = 4; ay += rowH; }
+    g.fillText(w, ax + 5, ay);
+    uvMap[w] = { u0:ax/AW, u1:(ax+tw)/AW, v0:(ay-boxH/2)/AH, v1:(ay+boxH/2)/AH, aspect:tw/boxH };
+    ax += tw + 8;
+  });
+  var atlasTex = new THREE.CanvasTexture(atlasCanvas);
+  atlasTex.flipY = false;
+  atlasTex.minFilter = THREE.LinearFilter;
+  atlasTex.magFilter = THREE.LinearFilter;
+  atlasTex.generateMipmaps = false;
+
+  var W = labels.length;
+  var wp = new Float32Array(W*4*3), wc = new Float32Array(W*4*2),
+      wuv = new Float32Array(W*4*2), wsz = new Float32Array(W*4),
+      wasp = new Float32Array(W*4), wseed = new Float32Array(W*4),
+      wcl = new Float32Array(W*4);
+  var idx = new Uint16Array(W*6);
+  var CORNERS = [[-1,-1],[1,-1],[1,1],[-1,1]];
+  labels.forEach(function(l, i){
+    var uv = uvMap[l.t], seed = Math.random()*100;
+    for (var k=0;k<4;k++){
+      var v = i*4+k;
+      wp[v*3]=l.x; wp[v*3+1]=l.y; wp[v*3+2]=l.z;
+      wc[v*2]=CORNERS[k][0]; wc[v*2+1]=CORNERS[k][1];
+      wuv[v*2]   = CORNERS[k][0] < 0 ? uv.u0 : uv.u1;
+      wuv[v*2+1] = CORNERS[k][1] > 0 ? uv.v0 : uv.v1;  /* flipY=false: canvas top row = small v */
+      wsz[v]=l.size; wasp[v]=uv.aspect; wseed[v]=seed; wcl[v]=l.cl;
+    }
+    idx[i*6]=i*4; idx[i*6+1]=i*4+1; idx[i*6+2]=i*4+2;
+    idx[i*6+3]=i*4; idx[i*6+4]=i*4+2; idx[i*6+5]=i*4+3;
+  });
+  var wgeo = new THREE.BufferGeometry();
+  wgeo.setAttribute("position", new THREE.BufferAttribute(wp,3));
+  wgeo.setAttribute("aCorner",  new THREE.BufferAttribute(wc,2));
+  wgeo.setAttribute("aUv",      new THREE.BufferAttribute(wuv,2));
+  wgeo.setAttribute("aSize",    new THREE.BufferAttribute(wsz,1));
+  wgeo.setAttribute("aAspect",  new THREE.BufferAttribute(wasp,1));
+  wgeo.setAttribute("aSeed",    new THREE.BufferAttribute(wseed,1));
+  wgeo.setAttribute("aCluster", new THREE.BufferAttribute(wcl,1));
+  wgeo.setIndex(new THREE.BufferAttribute(idx,1));
+
+  var wordsUniforms = Object.assign({ uAtlas:{value:atlasTex} }, shared);
+  var wordsMat = new THREE.ShaderMaterial({
+    uniforms: wordsUniforms,
+    transparent: true, depthWrite: false,
+    vertexShader: [
+      "attribute vec2 aCorner; attribute vec2 aUv;",
+      "attribute float aSize; attribute float aAspect; attribute float aSeed; attribute float aCluster;",
+      "uniform float uTime; uniform vec3 uSpot;",
+      "uniform float uLiberty; uniform float uPrice;",
+      "varying vec2 vUv; varying float vDepth; varying float vCluster; varying float vSeed; varying float vSpotW;",
+      "void main(){",
+      "  vec3 p = position;",
+      "  p.x += sin(uTime*0.10 + aSeed*19.0)*1.8;",
+      "  p.y += cos(uTime*0.08 + aSeed*29.0)*1.4;",
+      "  float d = distance(p, uSpot);",
+      "  vSpotW = exp(-d*d/(26.0*26.0));",
+      "  float glow = aCluster > 1.5 ? uPrice : (aCluster > 0.5 ? uLiberty : 0.0);",
+      "  float sz = aSize * (1.0 + glow*0.3);",
+      "  vec4 mv = modelViewMatrix * vec4(p,1.0);",
+      "  mv.xy += aCorner * vec2(sz*aAspect, sz);",
+      "  vDepth = -mv.z;",
+      "  gl_Position = projectionMatrix * mv;",
+      "  vUv = aUv; vCluster = aCluster; vSeed = aSeed;",
+      "}"
+    ].join("\n"),
+    fragmentShader: [
+      "uniform sampler2D uAtlas;",
+      "uniform vec3 uPaper; uniform vec3 uInkFaint; uniform vec3 uInkMuted;",
+      "uniform vec3 uGreen; uniform vec3 uAmber;",
+      "uniform float uLiberty; uniform float uPrice; uniform float uSpotStr;",
+      "varying vec2 vUv; varying float vDepth; varying float vCluster; varying float vSeed; varying float vSpotW;",
+      "void main(){",
+      "  float ta = texture2D(uAtlas, vUv).a;",
+      "  if (ta < 0.03) discard;",
+      "  vec3 col = mix(uInkFaint, uInkMuted, 0.4 + 0.6*fract(vSeed*5.17));",
+      "  float a = 0.16 + 0.1*fract(vSeed*3.77);",
+      "  float glow = 0.0;",
+      "  if (vCluster > 1.5){ glow = uPrice; col = mix(col, uAmber, glow*0.9); }",
+      "  else if (vCluster > 0.5){ glow = uLiberty; col = mix(col, uGreen, glow*0.9); }",
+      "  a = mix(a, 0.95, glow);",
+      "  float sw = vSpotW * uSpotStr;",
+      "  col = mix(col, uInkMuted*0.6, sw*0.85);",
+      "  a = mix(a, 0.75, sw);",
+      "  float fog = smoothstep(70.0, 320.0, vDepth);",
+      "  col = mix(col, uPaper, fog*0.85);",
+      "  a *= (1.0 - fog*0.9);",
+      "  gl_FragColor = vec4(col, a*ta);",
+      "}"
+    ].join("\n")
+  });
+  var wordsMesh = new THREE.Mesh(wgeo, wordsMat);
+  wordsMesh.frustumCulled = false;
+  wordsMesh.renderOrder = 1;
+  scene.add(wordsMesh);
+
+  /* word positions for line targets */
+  var libertyPts = [], pricePts = [];
+  labels.forEach(function(l){
+    if (l.cl === 1) libertyPts.push(new THREE.Vector3(l.x,l.y,l.z));
+    if (l.cl === 2) pricePts.push(new THREE.Vector3(l.x,l.y,l.z));
+  });
+
+  /* ---------- faint lines from word into galaxy ---------- */
+  var MAXL = 20;
+  var lpos = new Float32Array(MAXL*2*3);
+  var lcol = new Float32Array(MAXL*2*3);
+  var lgeo = new THREE.BufferGeometry();
+  lgeo.setAttribute("position", new THREE.BufferAttribute(lpos,3));
+  lgeo.setAttribute("color",    new THREE.BufferAttribute(lcol,3));
+  lgeo.setDrawRange(0,0);
+  var lmat = new THREE.LineBasicMaterial({
+    vertexColors:true, transparent:true, opacity:0, depthWrite:false
+  });
+  var lines = new THREE.LineSegments(lgeo, lmat);
+  lines.frustumCulled = false;
+  lines.renderOrder = 2;
+  scene.add(lines);
+
+  return {
+    renderer:renderer, scene:scene, camera:camera, shared:shared,
+    libertyPts:libertyPts, pricePts:pricePts,
+    lines:lines, lgeo:lgeo, lpos:lpos, lcol:lcol, lmat:lmat, MAXL:MAXL
+  };
+}
+
+try { gx = initGalaxy(); } catch(e){ gx = null; }
+if (!gx) document.body.classList.add("no-webgl");
+
+/* glow state eased toward targets each frame */
+var glow = { lib:0, price:0, spot:0 };
+var target = { lib:0, price:0, spot:0 };
+var lineState = { opacity:0, target:0, anchorEl:null, dist:46, count:0 };
+
+function setSpot(key, strength){
+  if (!gx) return;
+  var r = REGION[key];
+  if (!r) return;
+  gx.shared.uSpot.value.set(r[0], r[1], r[2]);
+  target.spot = strength;
+}
+
+function domAnchorWorld(el, dist){
+  var r = el.getBoundingClientRect();
+  var nx = ((r.left + r.right)/2 / window.innerWidth)*2 - 1;
+  var ny = -(((r.top + r.bottom)/2) / window.innerHeight)*2 + 1;
+  var v = new THREE.Vector3(nx, ny, 0.5).unproject(gx.camera);
+  var dir = v.sub(gx.camera.position).normalize();
+  return gx.camera.position.clone().add(dir.multiplyScalar(dist));
+}
+
+function jitterAround(center, spread){
+  return new THREE.Vector3(
+    center[0] + gauss()*spread,
+    center[1] + gauss()*spread*0.7,
+    center[2] + gauss()*spread*0.8
+  );
+}
+
+function setLines(anchorEl, targets){
+  if (!gx) return;
+  var n = Math.min(targets.length, gx.MAXL);
+  var start = domAnchorWorld(anchorEl, lineState.dist);
+  for (var i=0;i<n;i++){
+    var t = targets[i];
+    var o = i*6;
+    gx.lpos[o]=start.x;   gx.lpos[o+1]=start.y;   gx.lpos[o+2]=start.z;
+    gx.lpos[o+3]=t.p.x;   gx.lpos[o+4]=t.p.y;     gx.lpos[o+5]=t.p.z;
+    gx.lcol[o]  =t.c.r;   gx.lcol[o+1]=t.c.g;     gx.lcol[o+2]=t.c.b;
+    gx.lcol[o+3]=t.c.r;   gx.lcol[o+4]=t.c.g;     gx.lcol[o+5]=t.c.b;
+  }
+  gx.lgeo.attributes.position.needsUpdate = true;
+  gx.lgeo.attributes.color.needsUpdate = true;
+  gx.lgeo.setDrawRange(0, n*2);
+  lineState.count = n;
+  lineState.anchorEl = anchorEl;
+  lineState.opacity = RM ? 0.1 : 0.14;
+  lineState.target = 0;
+}
+
+function linesForStep(step, anchorEl){
+  if (!gx) return;
+  var GREEN = new THREE.Color(0x1a7f37);
+  var AMBER = new THREE.Color(0xc98a3d);
+  var GREY  = new THREE.Color(0x9a948a);
+  var targets = [];
+  var i;
+  if (step.money){
+    for (i=0;i<10;i++){
+      targets.push({ p:gx.libertyPts[Math.floor(Math.random()*gx.libertyPts.length)], c:GREEN });
+    }
+    for (i=0;i<4;i++){
+      targets.push({ p:gx.pricePts[Math.floor(Math.random()*gx.pricePts.length)], c:AMBER });
+    }
+  } else {
+    var key = step.regionKey || step.w;
+    var r = REGION[key];
+    if (!r) return;
+    for (i=0;i<6;i++) targets.push({ p:jitterAround(r, 14), c:GREY });
+  }
+  setLines(anchorEl, targets);
+}
+
+/* ============================= timeline ============================= */
+
+var cursor = 0;        /* next step to run */
+var playing = false;
+var playTimer = null;
+var pendingTimers = [];
+
+function later(fn, ms){
+  if (RM){ fn(); return; }
+  pendingTimers.push(setTimeout(fn, ms));
+}
+function clearPending(){
+  pendingTimers.forEach(clearTimeout);
+  pendingTimers = [];
+  if (playTimer){ clearTimeout(playTimer); playTimer = null; }
+}
+
+function runStep(n){
+  var step = STEPS[n];
+  if (!step) return;
+
+  /* previous current markers off */
+  wordEls.forEach(function(el){ el.classList.remove("cur"); });
+  genEls.forEach(function(el){ el.classList.remove("cur"); });
+
+  modelbox.classList.add("working");
+
+  if (step.band === "in"){
+    var el = wordEls[step.idx];
+    el.classList.add("cur","done");
+    drawArcs(step.idx);
+    linesForStep(step, el);
+    later(function(){ addChip(step.w, false); }, 550);
+  } else {
+    clearArcs();
+    var ge = genEls[step.idx];
+    ge.classList.add("in","cur");
+    linesForStep(step, ge);
+    later(function(){ addChip(step.w, true); }, 500);
+  }
+
+  /* galaxy targets */
+  target.lib = step.lib;
+  target.price = step.price;
+  setSpot(step.regionKey || step.w, step.money ? 0.5 : 1.0);
+}
+
+function stepForward(){
+  if (cursor >= STEPS.length) return false;
+  runStep(cursor);
+  cursor++;
+  if (cursor >= STEPS.length){
+    later(function(){
+      wordEls.forEach(function(el){ el.classList.remove("cur"); });
+      genEls.forEach(function(el){ el.classList.remove("cur"); });
+      modelbox.classList.remove("working");
+      clearArcs();
+      /* leave free's disambiguation visible at rest */
+      target.lib = 0.5; target.price = 0.05; target.spot = 0;
+    }, 1500);
+  }
+  return true;
+}
+
+function schedulePlay(){
+  if (!playing) return;
+  if (cursor >= STEPS.length){ setPlaying(false); return; }
+  stepForward();
+  var dur = STEPS[cursor-1] && STEPS[cursor-1].band === "in" ? 1600 : 1400;
+  playTimer = setTimeout(schedulePlay, dur);
+}
+
+var btnPlay = document.getElementById("btn-play");
+var btnStep = document.getElementById("btn-step");
+var btnReset = document.getElementById("btn-reset");
+
+function setPlaying(v){
+  playing = v;
+  btnPlay.textContent = v ? "pause" : "play";
+}
+
+function reset(){
+  clearPending();
+  setPlaying(false);
+  cursor = 0;
+  wordEls.forEach(function(el){ el.classList.remove("cur","done"); });
+  genEls.forEach(function(el){ el.classList.remove("in","cur"); });
+  ctxEl.innerHTML = "";
+  clearArcs();
+  modelbox.classList.remove("working");
+  target.lib = 0; target.price = 0; target.spot = 0;
+  lineState.target = 0; lineState.opacity = 0;
+  if (RM){ glow.lib = 0; glow.price = 0; glow.spot = 0; syncGlow(); }
+}
+
+function finalState(){
+  clearPending();
+  setPlaying(false);
+  document.body.classList.add("noanim");
+  reset();
+  document.body.classList.add("noanim"); /* reset clears pending, keep anims off */
+  while (cursor < STEPS.length - 1){ runStep(cursor); cursor++; }
+  /* final step with its highlight kept so the money shot reads */
+  runStep(cursor); cursor++;
+  /* show free's arcs and highlight rather than the last output's */
+  genEls.forEach(function(el){ el.classList.remove("cur"); });
+  drawArcs(5);
+  wordEls[5].classList.add("cur");
+  target.lib = 1.0; target.price = 0.16; target.spot = 0;
+  glow.lib = 1.0; glow.price = 0.16; glow.spot = 0;
+  lineState.opacity = 0; lineState.target = 0;
+  syncGlow();
+  requestAnimationFrame(function(){ document.body.classList.remove("noanim"); });
+}
+
+btnPlay.addEventListener("click", function(){
+  if (RM){ finalState(); return; }
+  if (playing){ setPlaying(false); clearPending(); return; }
+  if (cursor >= STEPS.length) reset();
+  setPlaying(true);
+  schedulePlay();
+});
+btnStep.addEventListener("click", function(){
+  setPlaying(false);
+  if (playTimer){ clearTimeout(playTimer); playTimer = null; }
+  if (cursor >= STEPS.length) reset();
+  else stepForward();
+});
+btnReset.addEventListener("click", reset);
+
+/* ============================= render loop ============================= */
+
+function syncGlow(){
+  if (!gx) return;
+  gx.shared.uLiberty.value = glow.lib;
+  gx.shared.uPrice.value = glow.price;
+  gx.shared.uSpotStr.value = glow.spot;
+  gx.lmat.opacity = lineState.opacity;
+}
+
+var lastT = 0, simT = 0;
+function frame(tms){
+  requestAnimationFrame(frame);
+  var dt = Math.min((tms - lastT)/1000, 0.05);
+  lastT = tms;
+  if (!gx) return;
+
+  if (!RM) simT += dt;
+  gx.shared.uTime.value = simT;
+
+  /* ease glows toward targets */
+  var k = RM ? 1 : 1 - Math.exp(-dt*3.5);
+  glow.lib   += (target.lib   - glow.lib)   * k;
+  glow.price += (target.price - glow.price) * k;
+  glow.spot  += (target.spot  - glow.spot)  * k;
+
+  /* lines fade toward their target then die */
+  lineState.opacity += (lineState.target - lineState.opacity) * (RM ? 1 : 1 - Math.exp(-dt*1.6));
+  if (lineState.opacity > 0.005 && lineState.anchorEl && lineState.count > 0){
+    var start = domAnchorWorld(lineState.anchorEl, lineState.dist);
+    for (var i=0;i<lineState.count;i++){
+      var o = i*6;
+      gx.lpos[o]=start.x; gx.lpos[o+1]=start.y; gx.lpos[o+2]=start.z;
+    }
+    gx.lgeo.attributes.position.needsUpdate = true;
+  }
+
+  syncGlow();
+
+  /* gentle camera sway for parallax depth */
+  if (!RM){
+    gx.camera.position.x = Math.sin(simT*0.05)*2.2;
+    gx.camera.position.y = Math.cos(simT*0.04)*1.6;
+    gx.camera.lookAt(0,0,-170);
+  }
+
+  gx.renderer.render(gx.scene, gx.camera);
+}
+requestAnimationFrame(frame);
+
+window.addEventListener("resize", function(){
+  if (gx){
+    gx.camera.aspect = window.innerWidth/window.innerHeight;
+    gx.camera.updateProjectionMatrix();
+    gx.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  /* arcs are positioned in page space; redraw current ones */
+  var curIdx = -1;
+  wordEls.forEach(function(el, i){ if (el.classList.contains("cur")) curIdx = i; });
+  if (curIdx >= 0) drawArcs(curIdx); else clearArcs();
+});
+
+/* reduced motion: show the finished picture */
+if (RM) finalState();
+
+})();
+</script>
+</body>
+</html>

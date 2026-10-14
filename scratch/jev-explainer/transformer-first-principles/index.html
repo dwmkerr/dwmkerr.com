@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Start with the words</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='white'/%3E%3Ctext x='16' y='25' text-anchor='middle' fill='black' font-size='28' font-family='Arial'%3Ea%3C/text%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:28px}body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;cursor:pointer}button:disabled{opacity:.28;cursor:default}button:focus-visible,a:focus-visible{outline:3px solid #075bde;outline-offset:5px}[hidden]{display:none!important}:root{--blue:#075bde;--grey:#676767;--line:#ddd;--duration:480ms}
+.page{max-width:1420px;margin:auto;padding:42px 44px 60px}header{max-width:860px;padding-bottom:36px}h1{font-size:clamp(32px,4vw,52px);letter-spacing:-1.7px;line-height:1.08;margin:0 0 17px;font-weight:700}header p{font-size:18px;max-width:66ch;margin:0 0 14px;color:#444}.index{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:22px;font-size:14px}.index span{color:var(--grey)}.index a{color:inherit;text-decoration:none;border-bottom:1px solid #aaa;min-width:16px;text-align:center}.index a:hover{color:var(--blue);border-color:var(--blue)}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:64px;row-gap:45px}.study{min-width:0;padding-top:18px;border-top:1px solid #bbb;scroll-margin-top:24px}h2{font-size:22px;line-height:1.2;letter-spacing:-.5px;margin:0 0 5px;font-weight:600}h2 .number{display:inline-block;margin-right:14px;color:#777;font-size:15px;vertical-align:2px;font-weight:400;letter-spacing:0}.scene{position:relative;height:260px;margin:14px 0 10px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:30px;line-height:1.5;isolation:isolate}.scene>div{width:100%}.caption{font-size:17px;line-height:1.5;min-height:76px;max-width:52ch;margin:0 0 18px}.controls{display:flex;align-items:center;gap:17px;font-size:14px;flex-wrap:wrap;min-height:36px}.controls button{background:none;border:0;border-bottom:1px solid #aaa;padding:5px 0;color:inherit;min-height:34px}.controls [data-action=next]{font-weight:600;border-color:var(--blue);color:var(--blue)}.controls [data-action=play]{margin-left:5px;color:#555}.controls .step{margin-left:auto;color:#777;font-size:12px;font-variant-numeric:tabular-nums}.scene button{font-size:inherit;color:inherit;background:none;border:0;border-bottom:1px solid #aaa;padding:1px 2px}.scene .small-choice{font-size:16px;color:#444}.scene .small-choice.active{color:var(--blue);border-color:var(--blue)}.blue{color:var(--blue)}.muted{color:#999}.small{font-size:16px;color:#555}.scene .word{display:inline-block;transition:transform var(--duration),color var(--duration),opacity var(--duration);white-space:pre}.scene .underlined{border-bottom:3px solid var(--blue)}.arrive{animation:arrive var(--duration) both}@keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* A fixed word. Only the words around it change. */
+.bank-demo{height:100%;position:relative;text-align:center}.bank{font-size:62px;font-weight:600;position:absolute;top:102px;left:0;right:0;letter-spacing:-2px}.bank-context{position:absolute;top:34px;left:0;right:0;min-height:55px;font-size:27px}.bank-reading{position:absolute;top:194px;left:0;right:0;font-size:19px;color:var(--blue)}.bank-options{position:absolute;top:229px;left:0;right:0;display:flex;justify-content:center;gap:28px}
+/* A blank in a sentence; candidates move into it. */
+.complete-demo{padding:12px 15px}.complete-sentence{font-size:32px;line-height:1.6;text-align:center}.slot{display:inline-block;min-width:88px;border-bottom:2px solid #aaa;color:var(--blue);line-height:1.25}.candidates{display:flex;justify-content:center;gap:24px;margin-top:32px;min-height:41px}.candidates button{font-size:23px;border-bottom-color:#bbb}.candidates button.chosen{color:var(--blue);border-bottom-color:var(--blue)}.choice-response{text-align:center;font-size:16px;color:#555;min-height:30px;margin-top:17px}.complete-demo .try-again{display:block;margin:18px auto 0;font-size:16px;color:var(--blue)}
+/* A single link, drawn between actual words. */
+.refer-demo{height:100%;position:relative;padding:42px 12px 0}.refer-line{font-size:30px;white-space:nowrap;text-align:center}.refer-ending{text-align:center;font-size:33px;margin-top:60px}.refer-demo svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.refer-word{position:relative;z-index:2;background:#fff}.refer-line .marked,.refer-ending .marked{color:var(--blue)}.reference-path{fill:none;stroke:var(--blue);stroke-width:2.3;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 650ms ease forwards}@keyframes draw{to{stroke-dashoffset:0}}
+/* Useful clues stay legible while the surrounding detail fades. */
+.clue-demo{max-width:500px;margin:auto;text-align:left;padding:15px 25px;font-size:32px;line-height:1.7}.clue-demo span{transition:color var(--duration),opacity var(--duration)}.clue-demo .quiet{color:#bababa}.clue-demo .focus{color:var(--blue);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+/* Two nouns exchange physical positions. */
+.order-demo{height:100%;position:relative;display:flex;flex-direction:column;justify-content:center}.swap-line{display:grid;grid-template-columns:max-content 3.8ch max-content max-content 3.8ch;gap:.38em;justify-content:center;align-items:center;font-size:29px;position:relative}.swap-line>span{text-align:center}.swap-subject{color:var(--blue);grid-column:2;grid-row:1}.swap-object{color:var(--blue);grid-column:5;grid-row:1}.order-arrow{display:block;width:310px;height:33px;margin:32px auto 0;overflow:visible}.order-arrow path{fill:none;stroke:#555;stroke-width:1.5}.order-reading{text-align:center;font-size:20px;margin-top:13px}.swap-demo-action{margin:19px auto 0!important;font-size:16px!important;color:var(--blue)!important}.noun-moving{transition:none!important}
+/* Several training examples leave a recurring phrase behind. */
+.pattern-demo{height:100%;display:flex;align-items:center;justify-content:center;gap:18px;position:relative}.pattern-prefix{font-size:38px;white-space:nowrap}.pattern-ends{font-size:36px;line-height:1.45;min-width:123px}.pattern-ends>span{display:block;transition:opacity var(--duration),color var(--duration)}.pattern-note{position:absolute;bottom:12px;font-size:16px;color:#555;text-align:center;left:0;right:0}.pattern-blank{display:block;border-bottom:2px solid #aaa;width:115px;height:50px}
+/* Cutting and rejoining text. The word itself is the diagram. */
+.token-demo{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}.token-word{display:flex;justify-content:center;align-items:center;font-size:45px;letter-spacing:-1.2px}.piece{display:inline-block;position:relative;transition:margin var(--duration),color var(--duration);padding:0 1px}.piece.cut:after{content:'';position:absolute;right:-2px;top:2px;bottom:-2px;border-right:1px dashed #999}.piece.separated{margin:0 10px;color:var(--blue);border-bottom:2px solid var(--blue)}.token-name{font-size:18px;min-height:27px;margin-top:32px}.token-note{font-size:14px;color:#777;margin-top:24px;text-align:center}
+/* Growing text, with a visible insertion point. */
+.write-demo{padding:20px 25px;font-family:Arial,Helvetica,sans-serif;font-size:43px;line-height:1.65}.write-demo .new{color:var(--blue);animation:arrive var(--duration) both}.caret{display:inline-block;width:2px;height:1em;background:#222;margin-left:5px;vertical-align:-.11em}.write-demo .reused{color:#1d1d1d}
+/* Supplied words and written words occupy the same line. */
+.given-demo{padding:20px 18px;font-size:33px;line-height:1.75}.given-text{transition:border-color var(--duration);border-bottom:2px solid transparent}.given-text.marked{border-color:#222}.given-added{color:var(--blue)}.given-key{font-size:16px;color:#555;margin-top:32px;min-height:27px}.given-key .blue{margin-left:24px}
+/* Task choice, with the same report held in place. */
+.task-demo{height:100%;text-align:left;padding:24px 20px}.task-report{font-size:29px;line-height:1.5;max-width:430px}.task-question{font-size:18px;margin-top:30px;color:#555;min-height:27px}.task-answer{font-size:30px;line-height:1.4;margin-top:11px;color:var(--blue);min-height:48px}.task-switch{display:flex;gap:22px;margin-top:17px}.task-switch button{font-size:16px}.task-switch button.active{color:var(--blue);border-color:var(--blue)}
+.closing{margin-top:54px;padding-top:25px;border-top:1px solid #bbb;max-width:850px}.closing h2{font-size:22px;margin-bottom:13px}.closing p{font-size:17px;line-height:1.6;color:#333;margin:0 0 13px}.closing details{font-size:14px;color:#666;margin-top:25px}.closing summary{cursor:pointer}.closing details p{font-size:14px;color:#666;max-width:80ch;margin-top:12px}.footer{font-size:13px;margin-top:30px;color:#666}.footer a{color:inherit;text-underline-offset:3px}
+@media(max-width:1120px){.page{padding:32px 28px 50px}main{column-gap:36px}.scene{font-size:28px}h2{font-size:21px}.bank-context{font-size:25px}.refer-line{font-size:27px}.clue-demo{font-size:29px;padding-inline:10px}.complete-sentence{font-size:29px}.pattern-prefix{font-size:33px}.pattern-ends{font-size:32px}.token-word{font-size:39px}}
+@media(max-width:850px){.page{padding:28px 24px 45px;max-width:680px}header{padding-bottom:28px}header p{font-size:17px}main{grid-template-columns:1fr;row-gap:35px}.study{padding-top:19px}.scene{height:260px}.caption{min-height:52px}.bank-context{font-size:27px}.complete-sentence{font-size:32px}.refer-line{font-size:30px}.clue-demo{font-size:32px}.token-word{font-size:45px}.pattern-prefix{font-size:38px}.pattern-ends{font-size:36px}.index{gap:15px}.closing{margin-top:38px}}
+@media(max-width:440px){.page{padding:25px 19px 40px}h1{font-size:35px;letter-spacing:-1px}header p{font-size:16px}.index{gap:13px}.index span{display:none}h2{font-size:21px;letter-spacing:-.4px}h2 .number{margin-right:10px}.scene{height:255px;margin-top:8px}.caption{font-size:16px;min-height:72px;margin-bottom:12px}.controls{gap:17px;font-size:14px}.bank-context{font-size:23px;top:37px}.bank{font-size:59px}.bank-reading{font-size:18px}.bank-options{gap:25px}.complete-demo{padding:6px 0}.complete-sentence{font-size:27px}.candidates{gap:22px}.candidates button{font-size:23px}.refer-demo{padding:40px 0 0}.refer-line{font-size:24px}.refer-ending{font-size:30px}.clue-demo{font-size:27px;padding:10px 2px}.swap-line{font-size:24px}.order-arrow{width:270px}.order-reading{font-size:18px}.token-word{font-size:36px}.piece.separated{margin:0 7px}.token-note{font-size:14px}.pattern-prefix{font-size:29px}.pattern-ends{font-size:29px;min-width:100px}.pattern-demo{gap:14px}.pattern-blank{width:95px}.write-demo{font-size:36px;padding:15px 10px}.given-demo{padding:10px 5px;font-size:29px}.task-demo{padding:20px 2px}.task-report{font-size:27px}.task-answer{font-size:27px}.task-question{margin-top:24px}.task-switch{margin-top:15px}.closing p{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}.reference-path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>Start with the words.</h1>
+  <p>Ten small studies for a reader who is new to the topic. Each starts with something familiar, then shows one thing changing.</p>
+  <p>Use <strong>Next</strong> to step through, or <strong>Play</strong> to watch. The numbers are for comparing ideas; you can try them in any order.</p>
+  <nav class="index" aria-label="Choose a study"><span>Jump to</span><a href="#study-01">1</a><a href="#study-02">2</a><a href="#study-03">3</a><a href="#study-04">4</a><a href="#study-05">5</a><a href="#study-06">6</a><a href="#study-07">7</a><a href="#study-08">8</a><a href="#study-09">9</a><a href="#study-10">10</a></nav>
+</header>
+<main id="studies" aria-label="Ten short visual explanations"></main>
+<section class="closing">
+  <h2>Where does the transformer come in?</h2>
+  <p>A transformer is a model design that uses context when processing text. It repeatedly combines information from different parts of the text. That gives the model a way to use relationships like the ones above.</p>
+  <p>In a language model, those results help choose the next piece of text. A model built to sort messages can instead score categories such as Billing or Delivery. Both tasks use information from the text; they ask for different outputs.</p>
+  <details><summary>About these illustrations</summary><p>These are teaching sketches, not recordings of a model’s internal activity. We often show whole words where a model uses pieces of text called tokens. The highlighted clues illustrate useful relationships; they are not measured attention weights. A direct classifier needs an appropriate trained output; asking a chatbot to be brief does not establish that it uses the same mechanism. These sketches make no claims about Jev’s unpublished architecture, confidence calibration or speed.</p></details>
+</section>
+<footer class="footer">New studies · the previous gallery is preserved separately.</footer>
+</div>
+<script>
+'use strict';
+const BLUE = '#075bde';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const studies = [
+  {id:'01',title:'Which bank?',captions:[
+    'On its own, this word could mean more than one thing.',
+    '“River” makes us read this as the edge of the water.',
+    '“Money” makes the same word mean a different place.',
+    'The word stays the same. Context changes how we read it.'
+  ],scene:`<div class="bank-demo"><div class="bank-context"></div><div class="bank">bank</div><div class="bank-reading"></div><div class="bank-options"></div></div>`,render(s,ctx){
+    const river=s===1||(s===3&&ctx.choice!=='money'), money=s===2||(s===3&&ctx.choice==='money');
+    ctx.q('.bank-context').innerHTML=river?'We sat by the <span class="blue">river</span>':money?'We put our <span class="blue">money</span> in the':'';
+    ctx.q('.bank-reading').innerHTML=river?'the edge of the water':money?'a place that handles money':'a place for money? a river’s edge?';
+    ctx.q('.bank-options').innerHTML=s===3?`<button class="small-choice ${river?'active':''}" data-choice="river">River</button><button class="small-choice ${money?'active':''}" data-choice="money">Money</button>`:'';
+  }},
+  {id:'02',title:'What could come next?',captions:[
+    'You can suggest an ending without having seen this exact sentence before.',
+    'Some endings fit better than others.',
+    'A language model scores possible continuations, then chooses a piece of text.',
+    'Change “butter” to “paint”, and a different ending fits.'
+  ],scene:`<div class="complete-demo"><div class="complete-sentence"></div><div class="candidates"></div><div class="choice-response"></div></div>`,render(s,ctx){
+    const paint=s===3, chosen=s>=2?(paint?'wall':ctx.choice||'toast'):'';
+    ctx.q('.complete-sentence').innerHTML=`She spread <span class="${paint?'blue':''}">${paint?'paint':'butter'}</span><br>on the <span class="slot">${chosen||'&nbsp;'}</span>`;
+    ctx.q('.candidates').innerHTML=s>=1&&!paint?['toast','wall','moon'].map(w=>`<button data-choice="${w}" class="${chosen===w?'chosen':''}">${w}</button>`).join(''):'';
+    ctx.q('.choice-response').textContent=s===2&&chosen!=='toast'?'Possible words can still make an unlikely sentence.':'';
+  },choose(value,ctx){ctx.choice=value;if(ctx.step===1)ctx.step=2;}},
+  {id:'03',title:'What does “it” refer to?',captions:[
+    'You probably already know what broke.',
+    'The word “it” needs information from earlier in the sentence.',
+    'Here, “it” refers back to the glass.',
+    'Change the ending, and a different earlier word becomes useful.'
+  ],scene:`<div class="refer-demo"><svg aria-hidden="true"><path class="reference-path" pathLength="1"></path></svg><div class="refer-line"><span class="refer-word" data-person>Maya</span> dropped <span class="refer-word" data-object>the glass</span>.</div><div class="refer-ending"></div></div>`,render(s,ctx){
+    ctx.q('.refer-ending').innerHTML=s===3?'<span class="refer-word marked" data-pronoun>She</span> gasped.':`<span class="refer-word ${s>=1?'marked':''}" data-pronoun>It</span> broke.`;
+    ctx.q('[data-person]').classList.toggle('marked',s===3);ctx.q('[data-object]').classList.toggle('marked',s===2);
+    ctx.q('svg').style.opacity=s>=2?'1':'0';
+    requestAnimationFrame(()=>drawReference(ctx));
+  }},
+  {id:'04',title:'Which words help?',captions:[
+    'There is a lot of detail in this sentence.',
+    'Focus on the last word: “drink”.',
+    '“Thirsty” gives a useful clue about why the dog drinks.',
+    'A model can use links like this to make sense of the sentence.'
+  ],scene:`<div class="clue-demo"><span data-extra>On Tuesday,<br>after a long walk,<br>the </span><span data-clue>thirsty</span> <span data-dog>dog went to </span><span data-target>drink.</span></div>`,render(s,ctx){
+    ctx.q('[data-extra]').classList.toggle('quiet',s>=2);ctx.q('[data-dog]').classList.toggle('quiet',s>=3);ctx.q('[data-clue]').classList.toggle('focus',s>=2);ctx.q('[data-target]').classList.toggle('focus',s>=1);
+  }},
+  {id:'05',title:'Does the order matter?',captions:[
+    'The dog is doing the chasing.',
+    'Keep the same words. Swap their positions.',
+    'Now the cat is doing the chasing.',
+    'A model needs information about word positions as well as the words themselves.'
+  ],scene:`<div class="order-demo"><div class="swap-line" role="img" aria-label="The dog chased the cat."><span style="grid-column:1;grid-row:1">The</span><span class="swap-subject word noun-moving">dog</span><span style="grid-column:3;grid-row:1">chased</span><span style="grid-column:4;grid-row:1">the</span><span class="swap-object word noun-moving">cat.</span></div><svg class="order-arrow" viewBox="0 0 310 33" aria-hidden="true"><path d="M30 7 Q155 42 280 7 m-10 0 10 0 -5 9"></path></svg><button class="swap-demo-action" data-choice="swap" hidden>Swap again</button></div>`,render(s,ctx){
+    const swapped=s===1||s===2||(s===3&&ctx.choice!=='original');
+    const first=ctx.q('.swap-subject'),last=ctx.q('.swap-object');
+    first.style.transform='';last.style.transform='';
+    const gap=last.offsetLeft-first.offsetLeft;
+    first.style.transform=`translateX(${swapped?gap:0}px)`;
+    last.style.transform=`translateX(${swapped?-gap:0}px)`;
+    first.textContent=swapped?'dog.':'dog';last.textContent=swapped?'cat':'cat.';
+    if(ctx.wasSwapped!==undefined&&ctx.wasSwapped!==swapped&&!reduce.matches){
+      [first,last].forEach((word,i)=>{
+        word.getAnimations().forEach(a=>a.cancel());
+        const sign=i===0?1:-1,from=ctx.wasSwapped?sign*gap:0,to=swapped?sign*gap:0;
+        word.animate([{transform:`translate(${from}px,0)`},{transform:`translate(${(from+to)/2}px,${i===0?-28:28}px)`},{transform:`translate(${to}px,0)`}],{duration:650,easing:'ease-in-out'});
+      });
+    }
+    ctx.wasSwapped=swapped;
+    ctx.q('.swap-line').setAttribute('aria-label',swapped?'The cat chased the dog.':'The dog chased the cat.');
+    ctx.q('[data-choice]').hidden=s!==3;
+  },choose(value,ctx){ctx.choice=ctx.choice==='original'?'swapped':'original';}},
+  {id:'06',title:'Where do expectations come from?',captions:[
+    'Imagine seeing this phrase in some training text.',
+    'Other examples contain a similar pattern.',
+    'Repeated examples help a model learn which continuations tend to fit.',
+    'Training adjusts the model across many examples; it can learn more than one possible ending.'
+  ],scene:`<div class="pattern-demo"><span class="pattern-prefix">a cup of</span><div class="pattern-ends"></div><div class="pattern-note"></div></div>`,render(s,ctx){
+    ctx.q('.pattern-ends').innerHTML=s===0?'<span>tea</span>':s===2?'<span class="pattern-blank"></span>':'<span class="blue">tea</span><span class="blue">coffee</span><span class="blue">water</span>';
+    ctx.q('.pattern-note').textContent=s===1?'some examples':s===3?'some possible continuations':'';
+  }},
+  {id:'07',title:'What is a token?',captions:[
+    'We see one word.',
+    'A tokenizer can split the text into smaller pieces.',
+    'The pieces are called tokens.',
+    'Tokens are still pieces of the original text, in the original order.'
+  ],scene:`<div class="token-demo"><div class="token-word"><span class="piece">un</span><span class="piece">believ</span><span class="piece">able</span></div><div class="token-name"></div><div class="token-note">This split is an example; tokenizers vary.</div></div>`,render(s,ctx){
+    [...ctx.root.querySelectorAll('.piece')].forEach((p,i)=>{p.classList.toggle('cut',s===1&&i<2);p.classList.toggle('separated',s===2);});
+    ctx.q('.token-name').textContent=s===2?'3 pieces of text':s===3?'same word, same order':'';
+  }},
+  {id:'08',title:'How does an answer grow?',captions:[
+    'Start with the text already there.',
+    'Choose another piece and add it.',
+    'The longer text becomes the context for the next choice.',
+    'Writing an answer repeats this process until generation stops.'
+  ],scene:`<div class="write-demo"></div>`,render(s,ctx){
+    const pieces=['Please bring','a','coat','.'];
+    ctx.q('.write-demo').innerHTML=pieces.slice(0,s+1).map((w,i)=>`<span class="${i===s&&i>0?'new':'reused'}">${i&&w!=='.'?' ':''}${w}</span>`).join('')+(s<3?'<span class="caret" aria-hidden="true"></span>':'');
+  }},
+  {id:'09',title:'Which text did the model write?',captions:[
+    'All these words were supplied to the model.',
+    'The supplied text gives it context.',
+    'The blue word is the first new piece in this example.',
+    'The model’s own output joins the context for what it writes next.'
+  ],scene:`<div class="given-demo"><span class="given-text">It is raining.<br>Bring a</span><span class="given-added"></span><div class="given-key"></div></div>`,render(s,ctx){
+    ctx.q('.given-text').classList.toggle('marked',s===1);ctx.q('.given-added').innerHTML=s>=2?` <span class="${s===2?'arrive':''}">coat</span>${s===3?'<span class="arrive">.</span>':''}`:'';
+    ctx.q('.given-key').innerHTML=s===1?'supplied text':s>=2?'supplied text <span class="blue">new text</span>':'';
+  }},
+  {id:'10',title:'Do we need a sentence?',captions:[
+    'Here is the information the model receives.',
+    'If the job is sorting messages, a category is enough.',
+    'If the job is explaining what happened, we want a sentence.',
+    'A model equipped for classification can return a category without composing a sentence.'
+  ],scene:`<div class="task-demo"><div class="task-report">“I was charged twice.”</div><div class="task-question"></div><div class="task-answer"></div><div class="task-switch"></div></div>`,render(s,ctx){
+    const explain=s===2||(s===3&&ctx.choice==='sentence');
+    ctx.q('.task-question').textContent=s===0?'':explain?'Explain the problem.':'Which team should receive this?';
+    ctx.q('.task-answer').innerHTML=s===0?'':explain?'They were billed twice.':'Billing';
+    if(s===3&&explain)ctx.captionOverride='A text-generating model can write a sentence when the task calls for one.';
+    ctx.q('.task-switch').innerHTML=s===3?`<button data-choice="category" class="${!explain?'active':''}">Category</button><button data-choice="sentence" class="${explain?'active':''}">Sentence</button>`:'';
+  }}
+];
+
+function drawReference(ctx){
+  const scene=ctx.q('.refer-demo'),target=ctx.q(ctx.step===3?'[data-person]':'[data-object]'),pronoun=ctx.q('[data-pronoun]');
+  if(!scene||!target||!pronoun)return;
+  const box=scene.getBoundingClientRect(),a=target.getBoundingClientRect(),b=pronoun.getBoundingClientRect();
+  const x1=a.left+a.width/2-box.left,y1=a.bottom-box.top+5,x2=b.left+b.width/2-box.left,y2=b.top-box.top-5;
+  const path=ctx.q('svg path');path.setAttribute('d',`M${x1} ${y1} C${x1} ${y1+35},${x2} ${y2-35},${x2} ${y2}`);
+  path.style.animation='none';void path.getBoundingClientRect();path.style.animation='';
+}
+
+const contexts=[];
+for(const study of studies){
+  const root=document.createElement('section');root.className='study';root.id='study-'+study.id;root.dataset.id=study.id;
+  root.innerHTML=`<h2><span class="number">${Number(study.id)}.</span>${study.title}</h2><div class="scene" role="group" aria-label="Illustration: ${study.title}">${study.scene}</div><p class="caption" aria-live="polite"></p><div class="controls" role="group" aria-label="Steps for ${study.title}"><button type="button" data-action="prev">Back</button><button type="button" data-action="next">Next →</button><button type="button" data-action="play" aria-pressed="false">Play</button><button type="button" data-action="reset">Again</button><span class="step" aria-label="Current step"></span></div>`;
+  document.getElementById('studies').appendChild(root);
+  const ctx={root,study,step:0,choice:null,timer:null,q(selector){return root.querySelector(selector);}};
+  ctx.stop=()=>{clearInterval(ctx.timer);ctx.timer=null;ctx.q('[data-action=play]').textContent='Play';ctx.q('[data-action=play]').setAttribute('aria-pressed','false');};
+  ctx.render=()=>{ctx.captionOverride=null;study.render(ctx.step,ctx);ctx.q('.caption').textContent=ctx.captionOverride||study.captions[ctx.step];ctx.q('.step').textContent=`${ctx.step+1} / ${study.captions.length}`;ctx.q('[data-action=prev]').disabled=ctx.step===0;ctx.q('[data-action=next]').disabled=ctx.step===study.captions.length-1;if(ctx.step===study.captions.length-1)ctx.stop();};
+  root.addEventListener('click',event=>{
+    const choiceButton=event.target.closest('[data-choice]');
+    if(choiceButton){ctx.stop();if(study.choose)study.choose(choiceButton.dataset.choice,ctx);else ctx.choice=choiceButton.dataset.choice;ctx.render();return;}
+    const button=event.target.closest('[data-action]');if(!button)return;
+    const action=button.dataset.action;
+    if(action==='play'){
+      if(ctx.timer){ctx.stop();return;}
+      contexts.forEach(other=>other.stop());
+      if(ctx.step===study.captions.length-1){ctx.step=0;ctx.choice=null;ctx.render();}
+      button.textContent='Pause';button.setAttribute('aria-pressed','true');
+      ctx.timer=setInterval(()=>{ctx.step++;ctx.render();},3300);return;
+    }
+    ctx.stop();
+    if(action==='reset'){ctx.step=0;ctx.choice=null;}
+    else ctx.step=Math.max(0,Math.min(study.captions.length-1,ctx.step+(action==='next'?1:-1)));
+    ctx.render();
+  });
+  ctx.render();contexts.push(ctx);
+}
+new ResizeObserver(()=>{const reference=contexts.find(ctx=>ctx.study.id==='03');drawReference(reference);const order=contexts.find(ctx=>ctx.study.id==='05');order.study.render(order.step,order);}).observe(document.getElementById('studies'));
+const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(!entry.isIntersecting)contexts.find(ctx=>ctx.root===entry.target).stop();}),{rootMargin:'80px'});
+contexts.forEach(ctx=>observer.observe(ctx.root));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)contexts.forEach(ctx=>ctx.stop());});
+</script>
+</body>
+</html>

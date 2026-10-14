@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>free, disambiguated</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --ink: #c9d1d9;
+    --muted: #8b949e;
+    --faint: #30363d;
+    --green: #3fb950;
+    --green-dim: #2ea043;
+    --phosphor: #7ee787;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    overflow: hidden;
+  }
+  canvas#galaxy, canvas#overlay {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+  }
+  canvas#galaxy { z-index: 1; }
+  canvas#overlay { z-index: 3; pointer-events: none; }
+  main {
+    position: relative; z-index: 2;
+    height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    padding: 28px 16px 20px;
+  }
+  header h1 {
+    font-size: 13px; font-weight: 400; color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  header h1 .hl { color: var(--phosphor); }
+
+  /* top band: the prompt line */
+  #band-input {
+    font-size: clamp(16px, 2.6vw, 24px);
+    white-space: nowrap;
+    margin-top: 10px;
+  }
+  #band-input .ps1 { color: #f0f6fc; font-weight: 700; }
+  .w {
+    color: #545d68;
+    padding: 1px 3px;
+    border-radius: 2px;
+    transition: color 0.3s, background 0.3s;
+  }
+  .w.done { color: var(--ink); }
+  .w.current { background: var(--green); color: var(--bg); }
+
+  /* middle band: the model box */
+  #band-model { display: flex; align-items: center; justify-content: center; }
+  #modelbox {
+    position: relative;
+    width: min(620px, 92vw);
+    min-height: 118px;
+    border: 1px solid #2d5a3a;
+    border-radius: 7px;
+    padding: 24px 16px 14px;
+    background: rgba(13, 17, 23, 0.72);
+    box-shadow: 0 0 24px rgba(46, 160, 67, 0.07) inset;
+  }
+  #modelbox .boxlabel {
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    background: var(--bg);
+    color: #56d364; font-size: 12px; padding: 0 6px;
+    letter-spacing: 0.08em;
+  }
+  #modelbox .corner {
+    position: absolute; color: #2d5a3a; font-size: 13px; line-height: 1;
+    background: var(--bg); padding: 0 1px;
+  }
+  .corner.tl { top: -7px; left: -3px; }
+  .corner.tr { top: -7px; right: -3px; }
+  .corner.bl { bottom: -7px; left: -3px; }
+  .corner.br { bottom: -7px; right: -3px; }
+  #blocks {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    align-content: flex-start; justify-content: center;
+    min-height: 56px;
+  }
+  .blk {
+    font-size: 12px;
+    color: var(--phosphor);
+    border: 1px solid rgba(46, 160, 67, 0.45);
+    border-radius: 3px;
+    padding: 2px 7px;
+    background: rgba(46, 160, 67, 0.08);
+    animation: drop 0.35s ease-out;
+  }
+  .blk.from-gen { border-style: dashed; }
+  @keyframes drop {
+    from { transform: translateY(-14px); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+  }
+  #boxhint {
+    text-align: center; font-size: 11px; color: #484f58; margin-top: 8px;
+  }
+
+  /* bottom band: generation */
+  #band-gen {
+    font-size: clamp(16px, 2.6vw, 24px);
+    white-space: nowrap;
+    min-height: 1.5em;
+  }
+  #band-gen .ps1 { color: #56d364; font-weight: 700; }
+  .g { color: var(--phosphor); padding: 1px 2px; }
+  #cursor {
+    color: var(--phosphor);
+    animation: blink 1.06s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  footer { text-align: center; }
+  #controls { display: flex; gap: 10px; justify-content: center; }
+  #controls button {
+    font-family: var(--mono); font-size: 13px;
+    color: var(--ink);
+    background: #161b22;
+    border: 1px solid var(--faint);
+    border-radius: 5px;
+    padding: 6px 18px;
+    cursor: pointer;
+  }
+  #controls button:hover { border-color: var(--green-dim); color: var(--phosphor); }
+  #status { margin-top: 12px; font-size: 12px; color: var(--muted); min-height: 1.3em; }
+  #status .hl { color: var(--phosphor); }
+  #footnote { margin-top: 6px; font-size: 11px; color: #484f58; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blk { animation: none; }
+    #cursor { animation: none; }
+    .w { transition: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="galaxy"></canvas>
+<main>
+  <header>
+    <h1>how the model knows what <span class="hl">"free"</span> means</h1>
+  </header>
+
+  <section id="band-input">
+    <span class="ps1">$&nbsp;</span><span id="sentence"></span>
+  </section>
+
+  <section id="band-model">
+    <div id="modelbox">
+      <span class="corner tl">&#x250C;</span><span class="corner tr">&#x2510;</span>
+      <span class="corner bl">&#x2514;</span><span class="corner br">&#x2518;</span>
+      <span class="boxlabel">&#x2500; model &#x2500;</span>
+      <div id="blocks"></div>
+      <div id="boxhint">context: every word read so far</div>
+    </div>
+  </section>
+
+  <section id="band-gen">
+    <span class="ps1">&gt;&nbsp;</span><span id="genline"></span><span id="cursor">&#x2588;</span>
+  </section>
+
+  <footer>
+    <div id="controls">
+      <button id="btn-play">play</button>
+      <button id="btn-step">step</button>
+      <button id="btn-reset">reset</button>
+    </div>
+    <div id="status">press play</div>
+    <div id="footnote">attention reaches back to earlier words only &middot; arrow strength illustrative &middot; words stand in for tokens</div>
+  </footer>
+</main>
+<canvas id="overlay"></canvas>
+
+<script>
+(function () {
+  "use strict";
+
+  var RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---------- data ----------
+  var inputWords = ["The", "prisoner", "was", "finally", "set", "free"];
+  var genWords = ["after", "ten", "years", "inside."];
+  var IN = inputWords.length;
+  var TOTAL = IN + genWords.length;
+
+  // attention, backwards only; {to: earlier index in the combined sequence, w: strength}
+  // strengths are illustrative
+  var attn = [
+    [],                                            // The
+    [{to:0,w:0.35}],                               // prisoner
+    [{to:1,w:0.6},{to:0,w:0.2}],                   // was
+    [{to:2,w:0.4},{to:1,w:0.3}],                   // finally
+    [{to:1,w:0.55},{to:3,w:0.3},{to:2,w:0.2}],     // set
+    [{to:4,w:0.9},{to:1,w:0.85},{to:3,w:0.3},{to:2,w:0.2},{to:0,w:0.15}], // free
+    [{to:5,w:0.9},{to:4,w:0.5},{to:1,w:0.3}],      // after
+    [{to:6,w:0.6},{to:5,w:0.4}],                   // ten
+    [{to:7,w:0.8},{to:6,w:0.4}],                   // years
+    [{to:1,w:0.6},{to:5,w:0.5},{to:8,w:0.4}]       // inside.
+  ];
+
+  // galaxy glow targets per step {liberty, price, generic}
+  var glowTargets = [
+    {l:0.05, p:0.05, g:0.7},
+    {l:0.4,  p:0.05, g:0.4},
+    {l:0.05, p:0.05, g:0.7},
+    {l:0.1,  p:0.05, g:0.6},
+    {l:0.3,  p:0.15, g:0.5},
+    {l:1.0,  p:0.18, g:0.0},   // free: the money shot
+    {l:0.15, p:0.05, g:0.7},
+    {l:0.05, p:0.05, g:0.7},
+    {l:0.1,  p:0.05, g:0.7},
+    {l:0.45, p:0.05, g:0.4}
+  ];
+
+  var statusMsgs = [
+    'reading <span class="hl">The</span> &middot; first word, nothing earlier to attend to',
+    'reading <span class="hl">prisoner</span> &middot; attends back to 1 earlier word',
+    'reading <span class="hl">was</span> &middot; attends back to earlier words',
+    'reading <span class="hl">finally</span> &middot; attends back to earlier words',
+    'reading <span class="hl">set</span> &middot; attends back to earlier words',
+    '<span class="hl">"free"</span> is ambiguous &middot; "prisoner" and "set" pick the liberty meaning, not the price one',
+    'generating <span class="hl">after</span> &middot; the output reads everything before it, then joins the context',
+    'generating <span class="hl">ten</span> &middot; same loop, one word at a time',
+    'generating <span class="hl">years</span> &middot; same loop, one word at a time',
+    'generating <span class="hl">inside.</span> &middot; still leaning on "prisoner" and "free"'
+  ];
+
+  var libertyWords = ["freedom","release","escape","liberty","parole","unchained","liberated","emancipate","unbound","pardon","acquit","let go"];
+  var priceWords = ["gratis","$0","no-cost","discount","bargain","complimentary","cheap","giveaway","refund","0.00","on the house","free of charge"];
+  var noiseWords = ["the","of","and","to","in","was","he","for","it","with","as","his","on","be","at","by","had","not","are","but","from","or","have","an","they","which","one","you","were","her","all","she","there","would","their","we","him","been","has","when","who","will","no","more","if","out","so","said","what","up","its","about","into","than","them","can","only","other","new","some","could","time","these","two","may","then","do","first","any","my","now","such","like","our","over","man","me","even","most","made","after","also","did","many","before","must","through","back","years","where","much","your","way","well","down","should","because","each","just","those","people","how","too","little","state","good","very","make","world","still","own","see","men","work","long","get","here","between","both","life","being","under","never","day","same","another","know","while","last","might","us","great","old","year","off","come","since","against","go","came","right","used","take","three","house","door","night","light","water","river","stone","iron","paper","letter","window","street","winter","morning","voice","hand","heart","mind","word","story","music","colour","garden","bridge","train","market","silver","cloud","forest","harbour","candle","ledger","anchor","salt"];
+
+  // ---------- DOM ----------
+  var sentenceEl = document.getElementById("sentence");
+  var genlineEl = document.getElementById("genline");
+  var blocksEl = document.getElementById("blocks");
+  var statusEl = document.getElementById("status");
+  var btnPlay = document.getElementById("btn-play");
+  var btnStep = document.getElementById("btn-step");
+  var btnReset = document.getElementById("btn-reset");
+
+  var wordEls = [];
+  inputWords.forEach(function (w, i) {
+    var s = document.createElement("span");
+    s.className = "w";
+    s.textContent = w;
+    sentenceEl.appendChild(s);
+    wordEls.push(s);
+    if (i < inputWords.length - 1) sentenceEl.appendChild(document.createTextNode(" "));
+  });
+
+  var genEls = [];
+  genWords.forEach(function (w, i) {
+    if (i > 0) genlineEl.appendChild(document.createTextNode(" "));
+    var s = document.createElement("span");
+    s.className = "g";
+    s.textContent = "";
+    genlineEl.appendChild(s);
+    genEls.push(s);
+  });
+
+  var blockEls = new Array(TOTAL).fill(null);
+
+  function wordAt(seqIdx) {
+    return seqIdx < IN ? inputWords[seqIdx] : genWords[seqIdx - IN];
+  }
+
+  function addBlock(seqIdx) {
+    if (blockEls[seqIdx]) return;
+    var b = document.createElement("span");
+    b.className = "blk" + (seqIdx >= IN ? " from-gen" : "");
+    b.textContent = wordAt(seqIdx);
+    blocksEl.appendChild(b);
+    blockEls[seqIdx] = b;
+  }
+
+  // the element whose rect anchors arrows and semantic lines for a sequence index
+  function anchorEl(seqIdx) {
+    if (seqIdx < IN) return wordEls[seqIdx];
+    return genEls[seqIdx - IN];
+  }
+  // arrow targets: input words point at the sentence while it is being read;
+  // during generation the model reads its context, so point at the blocks
+  function targetEl(seqIdx) {
+    if (step >= IN && blockEls[seqIdx]) return blockEls[seqIdx];
+    if (seqIdx < IN) return wordEls[seqIdx];
+    return blockEls[seqIdx] || genEls[seqIdx - IN];
+  }
+
+  // ---------- canvas setup ----------
+  var gCan = document.getElementById("galaxy");
+  var oCan = document.getElementById("overlay");
+  var gCtx = gCan.getContext("2d");
+  var oCtx = oCan.getContext("2d");
+  var W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    [gCan, oCan].forEach(function (c) {
+      c.width = Math.round(W * DPR);
+      c.height = Math.round(H * DPR);
+    });
+    gCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    oCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    placeParticles();
+  }
+
+  // ---------- particles ----------
+  // seeded rng so the galaxy is stable between resets
+  var seed = 1234567;
+  function rnd() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  var particles = [];
+  var clusterHome = {
+    liberty: { fx: 0.18, fy: 0.52 },
+    price:   { fx: 0.82, fy: 0.52 }
+  };
+
+  function buildParticles() {
+    particles = [];
+    var i, w;
+    for (i = 0; i < 230; i++) {
+      w = noiseWords[Math.floor(rnd() * noiseWords.length)];
+      particles.push({
+        word: w, cluster: null,
+        fx: rnd(), fy: rnd(),
+        vx: (rnd() - 0.5) * 0.06, vy: (rnd() - 0.5) * 0.06,
+        size: 8 + rnd() * 4,
+        base: 0.035 + rnd() * 0.1,
+        tw: rnd() * Math.PI * 2
+      });
+    }
+    function cluster(words, name) {
+      words.forEach(function (cw) {
+        var a = rnd() * Math.PI * 2;
+        var r = 0.03 + rnd() * 0.1;
+        particles.push({
+          word: cw, cluster: name,
+          ofx: Math.cos(a) * r * 0.7, ofy: Math.sin(a) * r,
+          fx: 0, fy: 0, vx: 0, vy: 0,
+          size: 9.5 + rnd() * 3.5,
+          base: 0.06 + rnd() * 0.08,
+          tw: rnd() * Math.PI * 2
+        });
+      });
+    }
+    cluster(libertyWords, "liberty");
+    cluster(priceWords, "price");
+  }
+
+  function placeParticles() {
+    particles.forEach(function (p) {
+      if (p.cluster) {
+        var home = clusterHome[p.cluster];
+        p.x = (home.fx + p.ofx) * W;
+        p.y = (home.fy + p.ofy) * H;
+        p.hx = p.x; p.hy = p.y;
+      } else {
+        p.x = p.fx * W;
+        p.y = p.fy * H;
+      }
+    });
+  }
+
+  // deterministic anchor in the galaxy for each step's generic lighting
+  var anchors = [];
+  for (var ai = 0; ai < TOTAL; ai++) {
+    anchors.push({ fx: 0.3 + rnd() * 0.4, fy: 0.22 + rnd() * 0.56 });
+  }
+
+  buildParticles();
+  resize();
+  window.addEventListener("resize", resize);
+
+  // ---------- animation state ----------
+  var step = -1;            // -1 idle; 0..TOTAL-1
+  var stepStart = 0;
+  var playing = false;
+  var finished = false;
+  var blockAddedThisStep = false;
+  var STEP_MS = RM ? 1 : 950;     // tween length
+  var HOLD_MS = RM ? 1 : 1700;    // autoplay dwell per step
+  var glows = { l: 0, p: 0, g: 0 };
+
+  function progress(now) {
+    if (RM) return 1;
+    return Math.min(1, (now - stepStart) / STEP_MS);
+  }
+
+  function completeStep(idx) {
+    // force a step's lasting effects (used when skipping ahead)
+    if (idx < 0 || idx >= TOTAL) return;
+    addBlock(idx);
+    if (idx < IN) {
+      // "current" is managed by applyStepClasses, so only mark it read
+      wordEls[idx].classList.add("done");
+    } else {
+      genEls[idx - IN].textContent = genWords[idx - IN];
+    }
+  }
+
+  function applyStepClasses() {
+    wordEls.forEach(function (el, i) {
+      el.classList.toggle("current", i === step);
+      el.classList.toggle("done", i < step);
+    });
+  }
+
+  function nextStep() {
+    if (step >= TOTAL - 1) {
+      finish();
+      return;
+    }
+    completeStep(step);
+    step++;
+    stepStart = performance.now();
+    blockAddedThisStep = false;
+    applyStepClasses();
+    statusEl.innerHTML = statusMsgs[step];
+    if (RM) {
+      completeStep(step);
+      if (step === TOTAL - 1) finish();
+    }
+  }
+
+  function finish() {
+    completeStep(TOTAL - 1);
+    finished = true;
+    playing = false;
+    btnPlay.textContent = "play";
+    statusEl.innerHTML = 'done &middot; every new word read all the words before it';
+  }
+
+  function reset() {
+    playing = false;
+    finished = false;
+    step = -1;
+    btnPlay.textContent = "play";
+    blocksEl.innerHTML = "";
+    blockEls = new Array(TOTAL).fill(null);
+    genEls.forEach(function (el) { el.textContent = ""; });
+    wordEls.forEach(function (el) { el.classList.remove("current", "done"); });
+    glows = { l: 0, p: 0, g: 0 };
+    statusEl.textContent = "press play";
+  }
+
+  btnPlay.addEventListener("click", function () {
+    if (finished) reset();
+    playing = !playing;
+    btnPlay.textContent = playing ? "pause" : "play";
+    if (playing && step === -1) nextStep();
+  });
+  btnStep.addEventListener("click", function () {
+    playing = false;
+    btnPlay.textContent = "play";
+    if (finished) return;
+    nextStep();
+  });
+  btnReset.addEventListener("click", reset);
+
+  // reduced motion: show the finished state immediately, frozen on the
+  // "free" disambiguation (arrows back to "prisoner" and "set", liberty lit)
+  if (RM) {
+    for (var s = 0; s < TOTAL; s++) completeStep(s);
+    step = IN - 1;
+    finished = true;
+    glows = { l: 0.8, p: 0.15, g: 0 };
+    applyStepClasses();
+    statusEl.innerHTML = statusMsgs[IN - 1] + ' &middot; final state shown';
+  }
+
+  // ---------- drawing helpers ----------
+  function mixColor(glow) {
+    // grey #8b949e -> phosphor #7ee787
+    var r = Math.round(139 + (126 - 139) * glow);
+    var g = Math.round(148 + (231 - 148) * glow);
+    var b = Math.round(158 + (135 - 158) * glow);
+    return r + "," + g + "," + b;
+  }
+
+  function particleGlow(p, now) {
+    if (p.cluster === "liberty") return glows.l;
+    if (p.cluster === "price") return glows.p;
+    if (glows.g > 0.01 && step >= 0) {
+      var a = anchors[step];
+      var dx = p.x - a.fx * W, dy = p.y - a.fy * H;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      var rad = Math.min(W, H) * 0.16;
+      if (d < rad) return glows.g * (1 - d / rad) * 0.85;
+    }
+    return 0;
+  }
+
+  function drawGalaxy(now) {
+    gCtx.clearRect(0, 0, W, H);
+    gCtx.textAlign = "center";
+    gCtx.textBaseline = "middle";
+    var t = now * 0.001;
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (!RM) {
+        if (p.cluster) {
+          // slow orbit around the cluster home point
+          p.x = p.hx + Math.sin(t * 0.12 + p.tw) * 7;
+          p.y = p.hy + Math.cos(t * 0.1 + p.tw * 1.3) * 6;
+        } else {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < -40) p.x = W + 40; else if (p.x > W + 40) p.x = -40;
+          if (p.y < -20) p.y = H + 20; else if (p.y > H + 20) p.y = -20;
+        }
+      }
+      var glow = particleGlow(p, now);
+      var twinkle = RM ? 1 : 0.75 + 0.25 * Math.sin(t * 0.8 + p.tw);
+      var alpha = p.base * twinkle + glow * 0.75;
+      if (alpha < 0.012) continue;
+      gCtx.font = (p.size + glow * 2.5) + "px ui-monospace, 'SF Mono', Menlo, monospace";
+      gCtx.fillStyle = "rgba(" + mixColor(glow) + "," + Math.min(alpha, 0.95) + ")";
+      gCtx.fillText(p.word, p.x, p.y);
+    }
+  }
+
+  function rectOf(el) {
+    var r = el.getBoundingClientRect();
+    return { cx: r.left + r.width / 2, top: r.top, bottom: r.bottom, cy: r.top + r.height / 2 };
+  }
+
+  function drawArrow(from, to, w, fade) {
+    var x1 = from.cx, x2 = to.cx, y1, y2, mx, my;
+    if (Math.abs(from.cy - to.cy) < 20) {
+      // same row: arc over the sentence, back to the earlier word
+      y1 = from.top - 4; y2 = to.top - 4;
+      mx = (x1 + x2) / 2;
+      my = Math.min(y1, y2) - (18 + Math.abs(x1 - x2) * 0.12);
+    } else {
+      // generated word below, context block above: rise up into the box
+      y1 = from.top - 4; y2 = to.bottom + 4;
+      mx = (x1 + x2) / 2 + (x1 - x2) * 0.15;
+      my = (y1 + y2) / 2;
+    }
+    oCtx.strokeStyle = "rgba(63,185,80," + (0.25 + 0.6 * w) * fade + ")";
+    oCtx.lineWidth = 0.8 + 2 * w;
+    oCtx.beginPath();
+    oCtx.moveTo(x1, y1);
+    oCtx.quadraticCurveTo(mx, my, x2, y2);
+    oCtx.stroke();
+    // arrowhead at the earlier word
+    var ang = Math.atan2(y2 - my, x2 - mx);
+    oCtx.fillStyle = "rgba(63,185,80," + (0.4 + 0.6 * w) * fade + ")";
+    oCtx.beginPath();
+    oCtx.moveTo(x2, y2);
+    oCtx.lineTo(x2 - 7 * Math.cos(ang - 0.4), y2 - 7 * Math.sin(ang - 0.4));
+    oCtx.lineTo(x2 - 7 * Math.cos(ang + 0.4), y2 - 7 * Math.sin(ang + 0.4));
+    oCtx.closePath();
+    oCtx.fill();
+  }
+
+  function drawSemanticLines(fromRect, fade) {
+    var gt = glowTargets[step];
+    var fx = fromRect.cx, fy = fromRect.bottom + 2;
+    var count = { liberty: 0, price: 0, generic: 0 };
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var strength = 0, cap = 0;
+      if (p.cluster === "liberty" && gt.l > 0.05) { strength = gt.l; cap = 8; }
+      else if (p.cluster === "price" && gt.p > 0.05) { strength = gt.p; cap = 5; }
+      else if (!p.cluster && gt.g > 0.05) {
+        var a = anchors[step];
+        var dx = p.x - a.fx * W, dy = p.y - a.fy * H;
+        if (dx * dx + dy * dy < Math.pow(Math.min(W, H) * 0.1, 2)) { strength = gt.g; cap = 7; }
+      }
+      if (!strength) continue;
+      var key = p.cluster || "generic";
+      if (count[key] >= cap) continue;
+      count[key]++;
+      oCtx.strokeStyle = "rgba(63,185,80," + 0.1 * strength * fade + ")";
+      oCtx.lineWidth = 0.6;
+      oCtx.beginPath();
+      oCtx.moveTo(fx, fy);
+      oCtx.lineTo(p.x, p.y);
+      oCtx.stroke();
+    }
+  }
+
+  function drawOverlay(now) {
+    oCtx.clearRect(0, 0, W, H);
+    if (step < 0) return;
+    var p = progress(now);
+    var fade = RM ? 1 : Math.min(1, p * 2.2);
+    var cur = anchorEl(step);
+    if (!cur) return;
+    var curRect = rectOf(cur);
+    attn[step].forEach(function (a) {
+      var tEl = targetEl(a.to);
+      if (!tEl) return;
+      drawArrow(curRect, rectOf(tEl), a.w, fade);
+    });
+    drawSemanticLines(curRect, fade);
+  }
+
+  // ---------- per-frame tick ----------
+  function tick(now) {
+    var p = progress(now);
+
+    // ease galaxy glows toward this step's targets
+    var tgt = step >= 0
+      ? (finished ? { l: 0.7, p: 0.12, g: 0 } : glowTargets[step])
+      : { l: 0, p: 0, g: 0 };
+    var ease = RM ? 1 : 0.07;
+    glows.l += (tgt.l - glows.l) * ease;
+    glows.p += (tgt.p - glows.p) * ease;
+    glows.g += (tgt.g - glows.g) * ease;
+
+    if (step >= 0) {
+      if (!RM) {
+        if (step >= IN) {
+          // type the generated word under a block cursor
+          var gw = genWords[step - IN];
+          var chars = Math.min(gw.length, Math.ceil((p / 0.55) * gw.length));
+          genEls[step - IN].textContent = gw.slice(0, chars);
+        }
+        if (!blockAddedThisStep && p > (step < IN ? 0.4 : 0.65)) {
+          addBlock(step);
+          blockAddedThisStep = true;
+        }
+      }
+      if (playing && !finished && now - stepStart > STEP_MS + HOLD_MS) {
+        if (step >= TOTAL - 1) finish();
+        else nextStep();
+      }
+    }
+  }
+
+  function frame(now) {
+    tick(now);
+    drawGalaxy(now);
+    drawOverlay(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

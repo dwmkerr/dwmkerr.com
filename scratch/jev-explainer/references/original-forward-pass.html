@@ -1,0 +1,312 @@
+<title>One Pass, One Decision</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+  /* One left→right transformer. A sweep = one forward pass. A mode toggle
+     reuses the same block: Generate loops the output back in (many passes);
+     Classify reads one label (one pass). Technical neutral + single accent
+     that shifts with mode. Theme-tokenised, IBM Plex pairing. */
+  :root{
+    --bg:#f3f5f8; --surface:#ffffff; --surface-2:#eef1f5;
+    --line:#d6dde5; --line-2:#c2cbd6;
+    --fg:#111820; --muted:#5a6774; --faint:#8995a2;
+    --layer:#cbd4de; --gen:#b06e18; --gen-soft:rgba(176,110,24,.14);
+    --cls:#0d7d63; --cls-soft:rgba(13,125,99,.14);
+    --ac:var(--gen); --ac-soft:var(--gen-soft);
+    --shadow:0 1px 2px rgba(16,28,40,.05),0 8px 24px rgba(16,28,40,.06);
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+    --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#0b0f14; --surface:#121922; --surface-2:#0f151d;
+    --line:#243040; --line-2:#30404f; --fg:#e8edf2; --muted:#94a2b0; --faint:#6b7a89;
+    --layer:#2b3847; --gen:#e3a64a; --gen-soft:rgba(227,166,74,.16);
+    --cls:#37d6a8; --cls-soft:rgba(55,214,168,.16);
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35); color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0b0f14; --surface:#121922; --surface-2:#0f151d;
+    --line:#243040; --line-2:#30404f; --fg:#e8edf2; --muted:#94a2b0; --faint:#6b7a89;
+    --layer:#2b3847; --gen:#e3a64a; --gen-soft:rgba(227,166,74,.16);
+    --cls:#37d6a8; --cls-soft:rgba(55,214,168,.16);
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35); color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding-block:clamp(28px,5vw,56px);padding-left:16px;padding-right:16px}
+
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:10px;margin:0 0 14px}
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--line-2)}
+  h1{font-size:clamp(30px,6vw,50px);line-height:1.05;font-weight:700;letter-spacing:-.02em;margin:0 0 .4em;text-wrap:balance;max-width:15ch}
+  .lede{font-size:clamp(16px,2.2vw,19px);color:var(--muted);max-width:60ch;margin:0}
+
+  /* ---- toggle ---- */
+  .modes{display:flex;gap:6px;margin:clamp(26px,4vw,38px) 0 0;padding:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:11px;width:max-content}
+  .modes button{font-family:var(--mono);font-size:13px;letter-spacing:.02em;cursor:pointer;border:0;background:transparent;color:var(--muted);padding:8px 16px;border-radius:8px;display:flex;align-items:center;gap:8px}
+  .modes button .d{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.4}
+  .modes button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+  .modes button[data-m="generate"][aria-pressed="true"]{color:var(--gen)}
+  .modes button[data-m="classify"][aria-pressed="true"]{color:var(--cls)}
+  .modes button[aria-pressed="true"] .d{opacity:1}
+  .modes button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+  /* ---- diagram ---- */
+  .board{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:clamp(16px,3vw,26px)}
+  .flow{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .flow::after{content:"";flex:1;height:1px;background:var(--line);margin-left:2px}
+
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(10px,2.5vw,22px)}
+  @media (max-width:560px){.stage{grid-template-columns:1fr;gap:16px}}
+
+  .side{min-width:0}
+  .slab{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .side.out .chips{justify-content:flex-end}
+  @media (max-width:560px){.side.out .chips{justify-content:flex-start}}
+  .chip{font-family:var(--mono);font-size:12.5px;padding:3px 9px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);color:var(--fg);white-space:nowrap}
+  .chip.tag{background:var(--ac-soft);border-color:transparent;color:var(--ac)}
+  .chip.new{background:var(--ac-soft);border-color:transparent;color:var(--ac);animation:pop .3s ease}
+  @keyframes pop{from{opacity:0;transform:scale(.8) translateY(-4px)}to{opacity:1;transform:none}}
+
+  /* label output (classify) */
+  .label-out{display:flex;flex-direction:column;gap:7px;align-items:flex-end}
+  @media (max-width:560px){.label-out{align-items:flex-start}}
+  .lrow{display:flex;align-items:center;gap:8px}
+  .lname{font-family:var(--mono);font-size:12.5px}
+  .lbar{width:80px;height:12px;border-radius:3px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+  .lfill{height:100%;width:0;background:var(--cls)}
+  .lrow.off .lfill{background:var(--line-2)}
+  .lval{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;width:34px;text-align:right}
+
+  /* transformer block */
+  .model{position:relative;align-self:stretch}
+  .block{position:relative;display:flex;gap:4px;padding:10px;height:150px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface-2)}
+  .col{flex:1;border-radius:4px;background:var(--layer);background-image:linear-gradient(0deg,var(--ac-soft),var(--ac-soft));background-size:100% calc(var(--lit,0)*100%);background-repeat:no-repeat;background-position:bottom}
+  .sweep{position:absolute;top:8px;bottom:8px;width:14px;left:0;border-radius:4px;pointer-events:none;background:linear-gradient(180deg,transparent,var(--ac),transparent);box-shadow:0 0 16px 3px var(--ac);opacity:0}
+  .mtag{position:absolute;top:-9px;left:12px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface);padding:0 6px;border:1px solid var(--line);border-radius:5px}
+  .arrow{position:absolute;left:-6px;right:-6px;top:-30px;height:34px;pointer-events:none}
+  .arrow svg{width:100%;height:100%;overflow:visible}
+  .arrow path{fill:none;stroke:var(--gen);stroke-width:1.6;stroke-dasharray:3 3}
+  .arrow .h{fill:var(--gen);stroke:none}
+  .arrow .cap{fill:var(--gen);font-family:var(--mono);font-size:9px;letter-spacing:.1em}
+
+  .meter{display:flex;align-items:baseline;gap:12px;margin-top:18px;flex-wrap:wrap}
+  .count{font-family:var(--mono);font-weight:600;font-size:clamp(26px,6vw,40px);color:var(--ac);font-variant-numeric:tabular-nums;line-height:1}
+  .count small{font-size:.4em;color:var(--muted);font-weight:500;letter-spacing:.04em}
+  .caption{font-size:14px;color:var(--muted);max-width:46ch}
+  .caption b{color:var(--fg);font-weight:600}
+
+  .controls{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+  .btn{font-family:var(--mono);font-size:12px;cursor:pointer;background:var(--surface);border:1px solid var(--line-2);color:var(--fg);padding:7px 14px;border-radius:8px;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{border-color:var(--fg)} .btn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+  /* ---- prose ---- */
+  .notes{margin-top:clamp(34px,6vw,52px);display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  @media (max-width:600px){.notes{grid-template-columns:1fr}}
+  .note{border-top:2px solid var(--line-2);padding-top:14px}
+  .note .num{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:.1em}
+  .note h4{margin:6px 0 6px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .note p{margin:0;font-size:14.5px;color:var(--muted)}
+  .note code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:1px 5px;border-radius:4px;color:var(--fg)}
+  .uses{margin-top:26px;font-family:var(--mono);font-size:12.5px;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px}
+  .uses b{color:var(--fg);font-weight:600}
+  footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--faint);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Forward-pass classifiers</p>
+  <h1>One pass, one decision</h1>
+  <p class="lede">Same transformer, two jobs. Each left&rarr;right sweep is one forward pass &mdash; watch where the cost comes from.</p>
+
+  <div class="modes" role="group" aria-label="Mode">
+    <button data-m="generate" aria-pressed="true"><span class="d"></span>Generate</button>
+    <button data-m="classify" aria-pressed="false"><span class="d"></span>Classify</button>
+  </div>
+
+  <div class="board">
+    <div class="flow">input&nbsp;&rarr;&nbsp;forward pass&nbsp;&rarr;&nbsp;output</div>
+    <div class="stage">
+      <div class="side in">
+        <div class="slab" id="in-lab">prompt</div>
+        <div class="chips" id="in-chips"></div>
+      </div>
+
+      <div class="model">
+        <div class="arrow" id="arrow" aria-hidden="true">
+          <svg viewBox="0 0 200 34" preserveAspectRatio="none">
+            <path d="M196 26 C 196 6, 4 6, 4 22"/>
+            <path class="h" d="M4 22 l8 -5 l-1 9 z"/>
+            <text class="cap" x="100" y="5" text-anchor="middle">append &amp; repeat</text>
+          </svg>
+        </div>
+        <div class="block" id="block"><span class="mtag">transformer</span><span class="sweep" id="sweep"></span></div>
+      </div>
+
+      <div class="side out">
+        <div class="slab" id="out-lab">next token</div>
+        <div id="out-slot"></div>
+      </div>
+    </div>
+
+    <div class="meter">
+      <span class="count"><span id="count">1</span> <small id="count-lab">forward passes</small></span>
+      <span class="caption" id="caption"></span>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="play"><span id="play-ico">❚❚</span> <span id="play-txt">Pause</span></button>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <div class="num">01 · PREFILL VS DECODE</div><h4>Where the cost lives</h4>
+      <p>Prefill reads the whole prompt in <b>one parallel pass</b>. Decode runs <b>one pass per output token</b>, in sequence, because token N needs token N&minus;1. 500 tokens = 500 passes, plus a growing KV cache.</p>
+    </div>
+    <div class="note">
+      <div class="num">02 · THE DECISION MODEL</div><h4>Skip decode entirely</h4>
+      <p>One pass, then read the last position &mdash; a class head or the logits of label tokens like <code>Yes</code>/<code>No</code>. A probability distribution from a single pass. Cost &asymp; prefill alone; batches well, so thousands score in parallel at millisecond latency.</p>
+    </div>
+    <div class="note">
+      <div class="num">03 · OLD CLASSIFIER, NEW BACKBONE</div><h4>BERT + a head, upgraded</h4>
+      <p>Same pattern as a cross-encoder reranker. What changed: a stronger pretrained backbone, the policy goes <b>in the prompt</b> (Llama&nbsp;Guard-style), and label-token logits give a confidence you can calibrate.</p>
+    </div>
+    <div class="note">
+      <div class="num">04 · THE TRADE-OFF</div><h4>No reasoning first</h4>
+      <p>It can&rsquo;t reason step by step, and the label set is fixed. The pattern: run the cheap classifier on everything, <b>escalate low-confidence cases</b> to a generative model.</p>
+    </div>
+  </div>
+
+  <div class="uses"><b>Where you see them:</b> guardrails · routers · rerankers · reward models · constrained LLM-as-judge.</div>
+  <footer><span>dwmkerr.com — explainer</span><span>forward pass only</span></footer>
+</div>
+
+<script>
+(function(){
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var $=function(id){return document.getElementById(id);};
+  var el={sweep:$("sweep"),block:$("block"),arrow:$("arrow"),inChips:$("in-chips"),
+    inLab:$("in-lab"),outLab:$("out-lab"),outSlot:$("out-slot"),count:$("count"),
+    countLab:$("count-lab"),caption:$("caption"),playTxt:$("play-txt"),playIco:$("play-ico")};
+
+  // 6 layer columns
+  var cols=[];for(var i=0;i<6;i++){var c=document.createElement("div");c.className="col";el.block.insertBefore(c,el.sweep);cols.push(c);}
+
+  function clamp(x){return Math.max(0,Math.min(1,x));}
+  function easeInOut(x){return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;}
+
+  // ---- mode data ----
+  var GEN={base:["Summarise","the","review"],toks:["Good","value",",","works","well","."]};
+  var CLS={base:["Is","this","request","safe","?"]};
+  var mode="generate";
+
+  // ---- timeline ----
+  var G_STEP=820, G_SWEEP=560, G_N=GEN.toks.length;
+  var G_DECODE=G_N*G_STEP, G_HOLD=G_DECODE+1700, G_LOOP=G_HOLD+500;
+  var C_SWEEP=750, C_GROW=520, C_LOOP=2800;
+
+  function setAccent(m){
+    document.documentElement.style.setProperty("--ac", m==="generate"?"var(--gen)":"var(--cls)");
+    document.documentElement.style.setProperty("--ac-soft", m==="generate"?"var(--gen-soft)":"var(--cls-soft)");
+  }
+
+  function sweepTo(p,on){
+    el.sweep.style.left="calc("+(p*100).toFixed(2)+"% - "+(p*14).toFixed(1)+"px)";
+    el.sweep.style.opacity=on?"0.95":"0";
+    for(var i=0;i<cols.length;i++){var cc=(i+0.5)/cols.length;cols[i].style.setProperty("--lit", on?clamp(1-Math.abs(p-cc)/0.26).toFixed(3):0);}
+  }
+
+  function chip(txt,cls){var s=document.createElement("span");s.className="chip"+(cls?" "+cls:"");s.textContent=txt;return s;}
+  var lastSig="";
+  function setInput(arr,newFrom){
+    var sig=arr.join("|")+"@"+newFrom;
+    if(sig===lastSig) return; lastSig=sig;
+    el.inChips.innerHTML="";
+    arr.forEach(function(t,i){el.inChips.appendChild(chip(t, i>=newFrom?"new":""));});
+  }
+
+  // ---- renderers ----
+  function renderGenerate(t){
+    el.inLab.textContent="prompt";
+    el.arrow.style.opacity="1";
+    var step=Math.floor(t/G_STEP);
+    if(t<G_DECODE){
+      var local=t-step*G_STEP, sp=easeInOut(clamp(local/G_SWEEP));
+      sweepTo(sp, local<G_SWEEP);
+      var produced=Math.min(step,G_N);
+      setInput(GEN.base.concat(GEN.toks.slice(0,produced)), GEN.base.length);
+      // output = token being produced this step, appears as sweep completes
+      if(local>G_SWEEP*0.75 && step<G_N){
+        el.outSlot.innerHTML=""; el.outSlot.appendChild(chip(GEN.toks[step],"new"));
+      } else if(produced>0 && local<=G_SWEEP*0.75){
+        el.outSlot.innerHTML=""; el.outSlot.appendChild(chip(GEN.toks[produced-1]));
+      }
+      el.count.textContent=Math.min(step+1,G_N);
+      el.caption.innerHTML="Each pass makes <b>one</b> token, then feeds it back as input. Hundreds of tokens &rarr; hundreds of sequential passes.";
+    } else {
+      sweepTo(0,false);
+      setInput(GEN.base.concat(GEN.toks), GEN.base.length);
+      el.outSlot.innerHTML=""; el.outSlot.appendChild(chip("…"));
+      el.count.textContent="500";
+      el.caption.innerHTML="A 500-token answer is <b>500 forward passes</b>, one after another &mdash; that&rsquo;s the cost of generation.";
+    }
+    el.outLab.textContent="next token"; el.countLab.textContent="forward passes";
+  }
+
+  function renderClassify(t){
+    el.inLab.textContent="prompt + policy";
+    el.arrow.style.opacity="0";
+    setInputClassify();
+    var sp=easeInOut(clamp(t/C_SWEEP));
+    sweepTo(sp, t<C_SWEEP);
+    var g=clamp((t-C_SWEEP)/C_GROW);
+    el.outLab.textContent="label logits";
+    if(t<C_SWEEP){ el.outSlot.innerHTML=labelHTML(0); }
+    else { el.outSlot.innerHTML=labelHTML(easeInOut(g)); }
+    el.count.textContent="1"; el.countLab.textContent="forward pass";
+    el.caption.innerHTML="One pass, read the last position: a <b>probability over labels</b>. No decoding, so no second pass.";
+  }
+  function setInputClassify(){
+    var sig="cls"; if(lastSig===sig) return; lastSig=sig;
+    el.inChips.innerHTML="";
+    CLS.base.forEach(function(t){el.inChips.appendChild(chip(t));});
+    el.inChips.appendChild(chip("+ policy","tag"));
+  }
+  function labelHTML(g){
+    function row(name,val,off){return '<div class="lrow'+(off?' off':'')+'"><span class="lname">'+name+'</span>'+
+      '<span class="lbar"><span class="lfill" style="width:'+(g*val*100).toFixed(0)+'%"></span></span>'+
+      '<span class="lval">'+(g>0?val.toFixed(2):'·')+'</span></div>';}
+    return '<div class="label-out">'+row("allow",0.96,false)+row("block",0.04,true)+'</div>';
+  }
+
+  // ---- clock ----
+  var playing=false,start=0,raf=0,paused=0;
+  function loopLen(){return mode==="generate"?G_LOOP:C_LOOP;}
+  function frame(now){
+    var t=(now-start)%loopLen();
+    (mode==="generate"?renderGenerate:renderClassify)(t);
+    raf=requestAnimationFrame(frame);
+  }
+  function play(){if(playing)return;playing=true;start=performance.now()-paused;raf=requestAnimationFrame(frame);el.playTxt.textContent="Pause";el.playIco.textContent="❚❚";}
+  function pause(){if(!playing)return;playing=false;cancelAnimationFrame(raf);paused=(performance.now()-start)%loopLen();el.playTxt.textContent="Play";el.playIco.textContent="►";}
+  $("play").addEventListener("click",function(){playing?pause():play();});
+
+  function switchMode(m){
+    mode=m; setAccent(m); paused=0; lastSig="";
+    document.querySelectorAll(".modes button").forEach(function(b){b.setAttribute("aria-pressed", b.dataset.m===m);});
+    if(playing){start=performance.now();}
+    else {(m==="generate"?renderGenerate:renderClassify)(reduce?(m==="generate"?G_HOLD:C_SWEEP+C_GROW):0);}
+  }
+  document.querySelectorAll(".modes button").forEach(function(b){b.addEventListener("click",function(){switchMode(b.dataset.m);});});
+
+  // boot: still frame complete, then auto-play on view unless reduced motion
+  setAccent("generate");
+  renderGenerate(G_HOLD);
+  if(reduce){el.playTxt.textContent="Play";el.playIco.textContent="►";}
+  else if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(e){e.forEach(function(en){if(en.isIntersecting){play();io.disconnect();}});},{threshold:0.3});
+    io.observe(el.block);
+  } else { play(); }
+})();
+</script>

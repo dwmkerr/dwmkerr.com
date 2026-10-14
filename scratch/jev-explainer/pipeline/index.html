@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>One pipeline, two readouts</title>
+<style>
+:root{
+  --bg:#faf9f6; --ink:#24292f; --muted:#6e7681; --faint:#d8d5cd; --green:#1a7f37;
+  --ribbon:#aebdca; --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5}
+.page{max-width:1020px;margin:auto;padding:36px 24px 60px}
+h1{font-size:clamp(26px,3.6vw,38px);letter-spacing:-.8px;margin:0 0 10px;font-weight:700}
+.lede{font-size:16px;color:#444;max-width:70ch;margin:0 0 20px}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--faint);border-radius:8px;padding:3px;gap:3px;background:#fff}
+.seg button{font:600 13px var(--mono);border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.btn{font:500 13px var(--mono);color:var(--ink);background:#fff;border:1px solid var(--faint);border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.btn:disabled{opacity:.35;cursor:default}
+.passes{font:500 13px var(--mono);color:var(--muted);margin-left:auto}
+.passes b{color:var(--ink);font-size:17px}
+.passes .done{color:var(--green);font-weight:700;margin-left:6px}
+.canvas{background:#fff;border:1px solid var(--faint);border-radius:12px;overflow:hidden}
+.canvas svg{display:block;width:100%;height:auto}
+.status{font-size:15px;color:#444;min-height:46px;margin:12px 2px 0;max-width:78ch}
+.note{font-size:12.5px;color:var(--muted);margin-top:18px;max-width:80ch;border-top:1px solid var(--faint);padding-top:10px}
+@media(max-width:700px){.page{padding:22px 14px 40px}.passes{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.anim-only{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>One pipeline, two readouts</h1>
+  <p class="lede">The same model processes the same payment. Switch the readout: <b>generate</b> writes an answer one token at a time, each token needing another pass; <b>decide</b> scores your categories in a single pass.</p>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Readout">
+      <button id="mode-gen" aria-pressed="true">generate</button>
+      <button id="mode-dec" aria-pressed="false">decide</button>
+    </div>
+    <button class="btn" id="play">Play</button>
+    <button class="btn" id="step">Step</button>
+    <button class="btn" id="reset">Reset</button>
+    <span class="passes">passes: <b id="pass-n">0</b><span id="pass-done" class="done" hidden>done</span></span>
+  </div>
+
+  <div class="canvas">
+    <svg id="svg" viewBox="0 0 960 430" role="img" aria-label="A pipeline from input tokens through a model to an output column"></svg>
+  </div>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <p class="note">Scores and probabilities are illustrative, not measured. Whole words stand in for tokens. One pass still involves substantial computation, and real systems reuse earlier work between passes; the pass counter shows the shape of the process, not its speed. A decide readout needs a model trained for it. Nothing here describes Jev's unpublished internals.</p>
+</div>
+
+<script>
+'use strict';
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const INK='#24292f', MUTED='#6e7681', FAINT='#d8d5cd', GREEN='#1a7f37', RIBBON='#aebdca';
+const HEAT=v=>v>=.55?'#94310c':v>=.3?'#b74106':v>=.12?'#e8871e':'#ffcd7f';
+const HEAT_TEXT=v=>v>=.3?'#fff':'#24292f';
+
+// geometry
+const IN_X=30, IN_W=170, MODEL_X=320, MODEL_W=170, OUT_X=640, OUT_W=290;
+const TOP=52, ROW=34;
+
+const PROMPT=['£900','to','QuickCoin,','new','payee.','Risky?'];
+const ANSWER=[
+  {tok:'This', cands:[['This',.52],['Yes,',.31],['It',.09]]},
+  {tok:'looks',cands:[['looks',.61],['is',.22],['may',.08]]},
+  {tok:'risky',cands:[['risky',.72],['unusual',.17],['fine',.04]]},
+  {tok:'.',    cands:[['.',.66],['because',.21],['and',.07]]},
+];
+const CATS=[['allow',.05],['review',.15],['block',.80]];
+
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function txt(x,y,s,attrs,parent){const t=el('text',Object.assign({x,y},attrs),parent);t.textContent=s;return t;}
+
+// static scaffolding
+const gStatic=el('g',{},svg);
+const gRibbons=el('g',{},svg);
+const gTokens=el('g',{},svg);
+const gOut=el('g',{},svg);
+const gFly=el('g',{},svg);
+
+function drawStatic(){
+  gStatic.innerHTML='';
+  const lbl={'font-family':'var(--mono)','font-size':'11.5px',fill:MUTED,'letter-spacing':'.08em'};
+  txt(IN_X,28,'INPUT TOKENS',lbl,gStatic);
+  txt(MODEL_X,28,'MODEL',lbl,gStatic);
+  txt(OUT_X,28,'',lbl,gStatic).id='out-label';
+  // model block: tall rounded column with inner layer bands
+  const m=el('g',{},gStatic);
+  el('rect',{x:MODEL_X,y:TOP-12,width:MODEL_W,height:330,rx:12,fill:'#f2f1ec',stroke:FAINT,'stroke-width':1.5},m);
+  for(let i=0;i<4;i++){
+    el('rect',{x:MODEL_X+16,y:TOP+14+i*78,width:MODEL_W-32,height:54,rx:7,fill:'#fff',stroke:FAINT,'stroke-width':1.2},m);
+    txt(MODEL_X+MODEL_W/2,TOP+14+i*78+31,i<3?'layer':'…',{'font-family':'var(--mono)','font-size':'11px',fill:MUTED,'text-anchor':'middle'},m);
+  }
+  txt(MODEL_X+MODEL_W/2,TOP+330+6,'one pass = one trip through',{'font-family':'var(--mono)','font-size':'10.5px',fill:MUTED,'text-anchor':'middle'},m);
+}
+function outLabel(s){document.getElementById('out-label').textContent=s;}
+
+let mode='gen';      // 'gen' | 'dec'
+let passCount=0;     // passes completed
+let genStep=0;       // answer tokens emitted
+let decDone=false;
+let playing=null;
+
+const passN=document.getElementById('pass-n');
+const passDone=document.getElementById('pass-done');
+const statusEl=document.getElementById('status');
+
+function tokens(){ // current input stack: prompt + emitted answer tokens
+  return PROMPT.map(t=>({t,gen:false})).concat(ANSWER.slice(0,genStep).map(a=>({t:a.tok,gen:true})));
+}
+
+function drawTokens(highlightLast){
+  gTokens.innerHTML='';
+  const tk=tokens();
+  tk.forEach((o,i)=>{
+    const y=TOP+i*ROW;
+    const w=Math.min(IN_W,24+o.t.length*8.2);
+    el('rect',{x:IN_X,y,width:w,height:24,rx:6,
+      fill:o.gen?'#e7f3ea':'#fff',stroke:o.gen?GREEN:FAINT,'stroke-width':1.3},gTokens);
+    txt(IN_X+10,y+16.5,o.t,{'font-family':'var(--mono)','font-size':'13px',fill:o.gen?GREEN:INK},gTokens);
+    if(highlightLast&&i===tk.length-1&&o.gen){
+      const r=gTokens.lastChild.previousSibling;
+    }
+  });
+}
+
+function ribbonPath(y1,y2){
+  const x1=IN_X+IN_W, x2=MODEL_X, x3=MODEL_X+MODEL_W, x4=OUT_X-8;
+  return `M ${x1} ${y1} C ${x1+60} ${y1}, ${x2-50} ${y2}, ${x2} ${y2}`+
+         ` L ${x3} ${y2} C ${x3+60} ${y2}, ${x4-60} ${y2}, ${x4} ${y2}`;
+}
+
+function drawRibbons(active){
+  gRibbons.innerHTML='';
+  const tk=tokens();
+  const midY=TOP+150;
+  tk.forEach((o,i)=>{
+    const y=TOP+i*ROW+12;
+    el('path',{d:ribbonPath(y,midY),fill:'none',stroke:RIBBON,'stroke-width':10,'stroke-opacity':active?.38:.22,'stroke-linecap':'round'},gRibbons);
+  });
+  if(active&&!reduce){
+    // moving pulse along the midline
+    const pulse=el('path',{d:ribbonPath(TOP+ (tk.length-1)*ROW/2 +12,midY),fill:'none',stroke:GREEN,'stroke-width':4,'stroke-linecap':'round','stroke-dasharray':'18 640','stroke-opacity':.9,class:'anim-only'},gRibbons);
+    const pa=pulse.animate([{strokeDashoffset:658},{strokeDashoffset:0}],{duration:650,iterations:1,easing:'ease-in-out'});
+    pa.onfinish=()=>pulse.remove();
+  }
+}
+
+function drawCandidates(cands,chosenIdx){
+  gOut.innerHTML='';
+  outLabel('NEXT-TOKEN SCORES');
+  const baseY=TOP+92;
+  cands.forEach(([w,p],i)=>{
+    const y=baseY+i*46;
+    const bw=40+p*180;
+    el('rect',{x:OUT_X,y,width:bw,height:30,rx:6,fill:HEAT(p),'fill-opacity':chosenIdx===undefined||chosenIdx===i?1:.35},gOut);
+    txt(OUT_X+10,y+20,w,{'font-family':'var(--mono)','font-size':'13.5px',fill:HEAT_TEXT(p),'font-weight':chosenIdx===i?'700':'500'},gOut);
+    txt(OUT_X+bw+10,y+20,p.toFixed(2),{'font-family':'var(--mono)','font-size':'12px',fill:MUTED},gOut);
+    if(chosenIdx===i)txt(OUT_X+OUT_W-10,y+20,'chosen',{'font-family':'var(--mono)','font-size':'11px',fill:GREEN,'text-anchor':'end','font-weight':'600'},gOut);
+  });
+}
+
+function drawCategories(grow){
+  gOut.innerHTML='';
+  outLabel('CATEGORY SCORES, ONE PASS');
+  const baseY=TOP+92;
+  CATS.forEach(([c,p],i)=>{
+    const y=baseY+i*52;
+    txt(OUT_X,y+19,c,{'font-family':'var(--mono)','font-size':'13.5px',fill:p===.8?GREEN:INK,'font-weight':p===.8?'700':'500'},gOut);
+    el('rect',{x:OUT_X+72,y:y+2,width:170,height:22,rx:4,fill:'#f0efe9'},gOut);
+    const bar=el('rect',{x:OUT_X+72,y:y+2,width:grow?170*p:0,height:22,rx:4,fill:p===.8?GREEN:'#9fb8a7'},gOut);
+    if(grow&&!reduce)bar.animate([{width:0},{width:170*p}],{duration:500,easing:'ease-out'});
+    txt(OUT_X+72+178,y+19,p.toFixed(2),{'font-family':'var(--mono)','font-size':'12px',fill:MUTED},gOut);
+  });
+  if(grow){
+    txt(OUT_X,baseY+3*52+26,'confidence 0.83 · illustrative',{'font-family':'var(--mono)','font-size':'11.5px',fill:MUTED},gOut);
+  }
+}
+
+function flyBack(word,done){
+  // chosen token flies from output column back to the bottom of the input stack
+  if(reduce){done();return;}
+  const startX=OUT_X+20,startY=TOP+92+10;
+  const endY=TOP+tokens().length*ROW+12;
+  const g=el('g',{},gFly);
+  const w=24+word.length*8.2;
+  el('rect',{x:-w/2,y:-12,width:w,height:24,rx:6,fill:'#e7f3ea',stroke:GREEN,'stroke-width':1.3},g);
+  txt(-w/2+10,4.5,word,{'font-family':'var(--mono)','font-size':'13px',fill:GREEN},g);
+  const anim=g.animate([
+    {transform:`translate(${startX}px,${startY}px)`,offset:0},
+    {transform:`translate(${(startX+IN_X)/2}px,${Math.max(startY,endY)+70}px)`,offset:.55},
+    {transform:`translate(${IN_X+w/2}px,${endY}px)`,offset:1},
+  ],{duration:620,easing:'cubic-bezier(.3,.7,.3,1)'});
+  anim.onfinish=()=>{gFly.innerHTML='';done();};
+}
+
+function setPasses(n,isDone){
+  passN.textContent=n;
+  passDone.hidden=!isDone;
+}
+
+function status(s){statusEl.textContent=s;}
+
+// one animation step. Returns false when sequence is finished.
+let busy=false;
+function stepOnce(cb){
+  if(busy)return;
+  if(mode==='gen'){
+    if(genStep>=ANSWER.length){cb&&cb(false);return;}
+    busy=true;
+    const a=ANSWER[genStep];
+    drawRibbons(true);
+    drawCandidates(a.cands);
+    status(`Pass ${passCount+1}: the model reads all ${tokens().length} input tokens and scores what could come next.`);
+    setTimeout(()=>{
+      drawCandidates(a.cands,0);
+      status(`"${a.tok}" has the highest score. It is chosen and added to the input.`);
+      setTimeout(()=>{
+        flyBack(a.tok,()=>{
+          genStep++;passCount++;
+          setPasses(passCount,genStep>=ANSWER.length);
+          drawTokens(true);drawRibbons(false);
+          if(genStep>=ANSWER.length){
+            gOut.innerHTML='';outLabel('ANSWER COMPLETE');
+            txt(OUT_X,TOP+100,'"This looks risky."',{'font-family':'var(--mono)','font-size':'15px',fill:INK},gOut);
+            txt(OUT_X,TOP+128,`${passCount} tokens, ${passCount} passes.`,{'font-family':'var(--mono)','font-size':'12.5px',fill:MUTED},gOut);
+            status('The answer took one pass per token. Each pass re-read the whole growing input.');
+          }
+          busy=false;cb&&cb(genStep<ANSWER.length);
+        });
+      },reduce?120:650);
+    },reduce?120:750);
+  }else{
+    if(decDone){cb&&cb(false);return;}
+    busy=true;
+    drawRibbons(true);
+    status('One pass: the model reads the same input and scores the three categories directly.');
+    setTimeout(()=>{
+      drawCategories(true);
+      passCount=1;decDone=true;setPasses(1,true);
+      status('Done in a single pass. No text was written; the categories were the output.');
+      busy=false;cb&&cb(false);
+    },reduce?120:700);
+  }
+}
+
+function stopPlay(){if(playing){clearTimeout(playing);playing=null;playBtn.textContent='Play';}}
+function playLoop(){
+  stepOnce(more=>{
+    if(more&&playing!==null){playing=setTimeout(playLoop,reduce?400:700);}
+    else stopPlay();
+  });
+}
+
+function reset(){
+  stopPlay();
+  passCount=0;genStep=0;decDone=false;busy=false;
+  setPasses(0,false);
+  gFly.innerHTML='';
+  drawTokens();drawRibbons(false);
+  if(mode==='gen'){
+    gOut.innerHTML='';outLabel('NEXT-TOKEN SCORES');
+    status('Press Play. Each pass scores candidates for the next token; the winner loops back into the input.');
+  }else{
+    drawCategories(false);
+    status('Press Play. The decide readout scores allow / review / block in one pass.');
+  }
+}
+
+const playBtn=document.getElementById('play');
+playBtn.addEventListener('click',()=>{
+  if(playing){stopPlay();return;}
+  playBtn.textContent='Pause';playing=setTimeout(playLoop,10);
+});
+document.getElementById('step').addEventListener('click',()=>{stopPlay();stepOnce();});
+document.getElementById('reset').addEventListener('click',reset);
+const mg=document.getElementById('mode-gen'),md=document.getElementById('mode-dec');
+mg.addEventListener('click',()=>{mode='gen';mg.setAttribute('aria-pressed','true');md.setAttribute('aria-pressed','false');reset();});
+md.addEventListener('click',()=>{mode='dec';md.setAttribute('aria-pressed','true');mg.setAttribute('aria-pressed','false');reset();});
+
+drawStatic();
+reset();
+</script>
+</body>
+</html>

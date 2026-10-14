@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How context picks a meaning</title>
+<style>
+  :root{
+    --bg:#faf9f6; --ink:#24292f; --muted:#6e7681; --faint:#d8d5cd; --accent:#1a7f37;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow-x:hidden}
+
+  canvas.layer{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+  #galaxy{z-index:0}
+  #overlay{z-index:3}
+
+  main{
+    position:relative;z-index:2;min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:30px;padding:28px 16px;
+  }
+  header{text-align:center;max-width:620px}
+  header h1{font-size:22px;font-weight:650;letter-spacing:-0.01em}
+  header p{margin-top:6px;font-size:14px;color:var(--muted)}
+
+  .bandlabel{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:0.14em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:8px;text-align:center;
+  }
+
+  #sentence{font-family:var(--mono);font-size:20px;text-align:center;line-height:2.4}
+  #sentence .w{
+    display:inline-block;padding:2px 7px;border-radius:5px;color:var(--muted);
+    transition:color .25s,background .25s;
+  }
+  #sentence .w.active{color:var(--ink);background:rgba(26,127,55,.13)}
+  #sentence .w.done{color:var(--ink)}
+
+  #modelbox{
+    border:1px solid var(--faint);border-radius:14px;
+    background:rgba(255,253,249,.84);
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.06);
+    padding:14px 18px 16px;min-width:min(480px,92vw);max-width:92vw;min-height:92px;
+  }
+  #modelbox .boxlabel{
+    font-family:var(--mono);font-size:10.5px;letter-spacing:0.14em;
+    text-transform:uppercase;color:var(--muted);margin-bottom:10px;text-align:center;
+  }
+  #chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:26px}
+  .chip{
+    font-family:var(--mono);font-size:12px;color:var(--ink);
+    background:#f1efe9;border:1px solid var(--faint);border-radius:6px;padding:3px 8px;
+    animation:drop .45s cubic-bezier(.2,.9,.3,1.25);
+  }
+  @keyframes drop{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+
+  #output{font-family:var(--mono);font-size:20px;text-align:center;line-height:2.2;min-height:34px}
+  #output .ghost{color:var(--faint)}
+  #output .ow{
+    display:inline-block;padding:2px 6px;border-radius:5px;color:var(--muted);
+    animation:appear .4s ease;transition:color .25s,background .25s;
+  }
+  #output .ow.active{color:var(--ink);background:rgba(26,127,55,.13)}
+  #output .ow.done{color:var(--ink)}
+  @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  #controls{display:flex;gap:8px}
+  #controls button{
+    font-family:var(--mono);font-size:12.5px;color:var(--ink);
+    background:transparent;border:1px solid var(--faint);border-radius:6px;
+    padding:6px 16px;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  #controls button:hover{border-color:var(--muted);background:rgba(36,41,47,.04)}
+  #controls button:active{background:rgba(36,41,47,.08)}
+
+  footer{font-size:12px;color:var(--muted);text-align:center;max-width:560px;line-height:1.6}
+  footer .key{color:var(--accent)}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important}
+  }
+  @media (max-width:560px){
+    #sentence,#output{font-size:16px}
+    header h1{font-size:19px}
+  }
+</style>
+</head>
+<body>
+<canvas id="galaxy" class="layer"></canvas>
+<canvas id="overlay" class="layer"></canvas>
+
+<main>
+  <header>
+    <h1>How context picks a meaning</h1>
+    <p>The word "free" could mean liberty or no cost. Attention to earlier words settles it.</p>
+  </header>
+
+  <section>
+    <div class="bandlabel">input, one word at a time</div>
+    <div id="sentence"></div>
+  </section>
+
+  <section id="modelbox">
+    <div class="boxlabel">the model, context so far</div>
+    <div id="chips"></div>
+  </section>
+
+  <section>
+    <div class="bandlabel">generated continuation</div>
+    <div id="output"><span class="ghost">...</span></div>
+  </section>
+
+  <div id="controls">
+    <button id="playBtn" type="button">Play</button>
+    <button id="stepBtn" type="button">Step</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+
+  <footer>
+    <span class="key">Green arrows</span> show attention to earlier words only; strengths are illustrative.
+    Words stand in for tokens. The field behind is the space of words the model knows. Move the pointer to shift it.
+  </footer>
+</main>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- data ---------- */
+var INPUT  = ['The','prisoner','was','finally','set','free'];
+var OUTPUT = ['after','ten','years','inside.'];
+var WORDS  = INPUT.concat(OUTPUT);
+var TOTAL  = WORDS.length;
+
+/* attention weights, backwards only, illustrative */
+var ATT = {
+  1:{0:0.45},
+  2:{1:0.70, 0:0.20},
+  3:{2:0.55, 1:0.35},
+  4:{3:0.45, 1:0.50, 2:0.20},
+  5:{4:0.85, 1:0.90, 0:0.15},
+  6:{5:0.80, 1:0.40},
+  7:{6:0.60, 3:0.30},
+  8:{7:0.85, 6:0.30},
+  9:{1:0.70, 5:0.50}
+};
+
+/* which semantic regions each step lights, and how strongly */
+var SEM = [
+  null,
+  {confinement:0.9},
+  null,
+  {time:0.6},
+  {liberty:0.3},
+  {liberty:1.0, price:0.18},
+  {time:0.55},
+  {numbers:0.85},
+  {time:0.9},
+  {confinement:0.85}
+];
+
+var CLUSTER_DEF = {
+  liberty:     {fx:-0.55, fy:-0.34, z:430, words:['freedom','release','escape','liberty','parole','unchained','liberated','pardon','acquittal','unbound','emancipate','let go']},
+  price:       {fx: 0.56, fy:-0.30, z:470, words:['gratis','$0','no-cost','discount','bargain','complimentary','freebie','giveaway','coupon','refund','sale','cheap']},
+  confinement: {fx:-0.52, fy: 0.30, z:520, words:['prison','cell','jail','inmate','warden','bars','captive','sentence']},
+  time:        {fx: 0.52, fy: 0.33, z:500, words:['years','decade','months','soon','moment','era','awhile','later']},
+  numbers:     {fx: 0.36, fy: 0.15, z:560, words:['ten','10','dozen','nine','eleven','twelve','count','few']}
+};
+
+var GENERIC = ('river window music carry green above answer morning paper stone quiet garden before letter '+
+  'mountain sleep water father summer machine bright follow table orange winter simple between dream engine '+
+  'yellow market station pencil silver corner middle little travel listen sister wonder evening basket circle '+
+  'sudden valley animal copper number weight handle hidden flower branch minute spring castle bottle narrow '+
+  'ladder temple velvet marble beyond gather hollow timber canvas meadow ribbon saddle lantern harbor barrel '+
+  'thunder whisper journey village feather shadow garden breathe gentle wander pebble clover drift ember '+
+  'willow amber frost dune reef moss fern tide cliff grove plain brook ridge marsh glen shore peak dusk dawn '+
+  'north south east west open close early late small large warm cool soft loud near far deep thin wide').split(/\s+/)
+  .filter(function(w){ return /^[\x20-\x7e]+$/.test(w); });
+
+/* ---------- palette ---------- */
+var C_MUTED=[110,118,129], C_INK=[36,41,47], C_ACCENT=[26,127,55];
+function mix(a,b,t){ t=Math.max(0,Math.min(1,t));
+  return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')';
+}
+
+/* ---------- setup ---------- */
+var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var gcv = document.getElementById('galaxy');
+var ocv = document.getElementById('overlay');
+var gctx = gcv.getContext('2d');
+var octx = ocv.getContext('2d');
+var boxEl = document.getElementById('modelbox');
+var chipsEl = document.getElementById('chips');
+var outEl = document.getElementById('output');
+var ghostEl = outEl.querySelector('.ghost');
+var sentEl = document.getElementById('sentence');
+var playBtn = document.getElementById('playBtn');
+var stepBtn = document.getElementById('stepBtn');
+var resetBtn = document.getElementById('resetBtn');
+
+var inSpans = INPUT.map(function(w){
+  var s=document.createElement('span'); s.className='w'; s.textContent=w;
+  sentEl.appendChild(s); sentEl.appendChild(document.createTextNode(' '));
+  return s;
+});
+var outSpans = [];
+
+/* clusters runtime state */
+var CL = {};
+Object.keys(CLUSTER_DEF).forEach(function(k){ CL[k]={e:0,target:0}; });
+
+/* ---------- galaxy particles ---------- */
+var F = 620;              /* focal length for perspective */
+var P = [];
+var TAU = Math.PI*2;
+
+function bandAlpha(z){
+  /* five quantized depth bands: fainter with distance */
+  return z<280?0.46 : z<500?0.34 : z<760?0.25 : z<1075?0.16 : 0.10;
+}
+
+function buildGalaxy(){
+  P.length=0;
+  var w=window.innerWidth, h=window.innerHeight;
+  var rnd=Math.random;
+
+  Object.keys(CLUSTER_DEF).forEach(function(k){
+    var def=CLUSTER_DEF[k];
+    def.words.forEach(function(word,idx){
+      P.push({
+        word:word, cluster:k,
+        bx:def.fx*w*1.2 + (rnd()*2-1)*w*0.07,
+        by:def.fy*h*1.2 + (rnd()*2-1)*h*0.05,
+        bz:def.z + (rnd()*2-1)*70,
+        r:6+rnd()*16, ang:rnd()*TAU,
+        om:(0.2+rnd()*0.5)*3e-5*(rnd()<0.5?-1:1),
+        wgt:0.7+rnd()*0.3,
+        baseSize:12.5,
+        line: idx<8,
+        flash:0, sx:0, sy:0, z:def.z
+      });
+    });
+  });
+
+  var bands=[{z:170,n:26,s:13},{z:380,n:30,s:12},{z:620,n:36,s:11},{z:900,n:38,s:10},{z:1250,n:42,s:10}];
+  var gi=0;
+  bands.forEach(function(b){
+    for(var i=0;i<b.n;i++){
+      P.push({
+        word: GENERIC[gi++ % GENERIC.length], cluster:null,
+        R:(0.15+0.85*rnd())*w*0.72,
+        yBase:(rnd()*2-1)*h*0.58,
+        bz:b.z + (rnd()*2-1)*90,
+        ang:rnd()*TAU,
+        om:(0.2+rnd()*0.8)*3.2e-5*(rnd()<0.5?-1:1),
+        phase:rnd()*TAU,
+        baseSize:b.s,
+        flash:0, sx:0, sy:0, z:b.z
+      });
+    }
+  });
+}
+
+/* ---------- step engine ---------- */
+var DURS = WORDS.map(function(_,i){ return i===5?2300:1500; });
+var GAP = 260;
+var cur=-1, t=0, phase='idle', autoplay=false, paused=false, done=false;
+var staticShot=false;
+var flags={chip:false};
+
+function setTargets(sem){
+  Object.keys(CL).forEach(function(k){ CL[k].target=0; });
+  if(sem) Object.keys(sem).forEach(function(k){ CL[k].target=sem[k]; });
+}
+
+function spawnOut(i){
+  if(ghostEl && ghostEl.parentNode){ ghostEl.parentNode.removeChild(ghostEl); }
+  var s=document.createElement('span'); s.className='ow active'; s.textContent=WORDS[i];
+  outEl.appendChild(s); outEl.appendChild(document.createTextNode(' '));
+  outSpans[i-INPUT.length]=s;
+}
+
+function markActive(i){
+  for(var j=0;j<inSpans.length;j++){
+    inSpans[j].classList.toggle('active', j===i);
+    if(j<i) inSpans[j].classList.add('done');
+  }
+  outSpans.forEach(function(s,j){
+    if(!s) return;
+    s.classList.toggle('active', j+INPUT.length===i);
+    if(j+INPUT.length<i){ s.classList.add('done'); s.classList.remove('active'); }
+  });
+}
+
+function addChip(i){
+  var c=document.createElement('span'); c.className='chip'; c.textContent=WORDS[i];
+  chipsEl.appendChild(c);
+}
+
+function flashGenerics(){
+  var g=P.filter(function(p){ return !p.cluster; });
+  for(var i=0;i<6;i++){ g[(Math.random()*g.length)|0].flash=0.9; }
+}
+
+function beginStep(i){
+  cur=i; t=0; phase='run'; flags.chip=false;
+  if(i>=INPUT.length && !outSpans[i-INPUT.length]) spawnOut(i);
+  markActive(i);
+  setTargets(SEM[i]);
+  flashGenerics();
+}
+
+function finishStep(){
+  if(!flags.chip){ addChip(cur); flags.chip=true; }
+  var el = cur<INPUT.length ? inSpans[cur] : outSpans[cur-INPUT.length];
+  if(el){ el.classList.remove('active'); el.classList.add('done'); }
+  setTargets(null);
+  if(cur===TOTAL-1) done=true;
+}
+
+function resetAll(){
+  cur=-1; t=0; phase='idle'; autoplay=false; paused=false; done=false; staticShot=false;
+  flags.chip=false;
+  chipsEl.innerHTML='';
+  outSpans.forEach(function(s){ if(s&&s.parentNode) s.parentNode.removeChild(s); });
+  outSpans=[];
+  outEl.innerHTML=''; ghostEl=document.createElement('span');
+  ghostEl.className='ghost'; ghostEl.textContent='...'; outEl.appendChild(ghostEl);
+  inSpans.forEach(function(s){ s.classList.remove('active','done'); });
+  Object.keys(CL).forEach(function(k){ CL[k].e=0; CL[k].target=0; });
+  P.forEach(function(p){ p.flash=0; });
+  updateButtons();
+}
+
+function updateButtons(){
+  playBtn.textContent = done ? 'Replay' : (phase!=='idle' && autoplay && !paused ? 'Pause' : 'Play');
+}
+
+/* reduced motion: apply steps instantly, no tweens */
+function instantStep(){
+  if(done) return;
+  var i=cur+1;
+  cur=i; phase='idle';
+  if(i>=INPUT.length && !outSpans[i-INPUT.length]) spawnOut(i);
+  markActive(i);
+  addChip(i);
+  var sem=SEM[i];
+  Object.keys(CL).forEach(function(k){ CL[k].e=0; CL[k].target=0; });
+  if(sem) Object.keys(sem).forEach(function(k){ CL[k].e=sem[k]*0.7; });
+  if(i===TOTAL-1){
+    done=true;
+    inSpans.forEach(function(s){ s.classList.remove('active'); s.classList.add('done'); });
+    outSpans.forEach(function(s){ if(s){ s.classList.remove('active'); s.classList.add('done'); } });
+    /* keep the money shot visible as the final state */
+    staticShot=true;
+    CL.liberty.e=0.62; CL.price.e=0.12; CL.confinement.e=0; CL.time.e=0; CL.numbers.e=0;
+  }
+}
+function runAllInstant(){ while(!done) instantStep(); }
+
+/* ---------- controls ---------- */
+playBtn.addEventListener('click', function(){
+  if(reduced){
+    if(done) resetAll();
+    runAllInstant(); updateButtons(); requestAnimationFrame(renderOnce);
+    return;
+  }
+  if(done){ resetAll(); autoplay=true; beginStep(0); }
+  else if(phase==='idle'){ autoplay=true; paused=false; beginStep(cur+1); }
+  else {
+    if(!autoplay){ autoplay=true; paused=false; }
+    else if(paused){ paused=false; }
+    else { paused=true; }
+  }
+  updateButtons();
+});
+
+stepBtn.addEventListener('click', function(){
+  if(reduced){ instantStep(); updateButtons(); requestAnimationFrame(renderOnce); return; }
+  if(done) return;
+  autoplay=false;
+  if(phase==='run'){ paused=false; t=DURS[cur]; }
+  else { paused=false; beginStep(cur+1); }
+  updateButtons();
+});
+
+resetBtn.addEventListener('click', function(){
+  resetAll();
+  if(reduced) requestAnimationFrame(renderOnce);
+});
+
+/* ---------- pointer parallax ---------- */
+var mx=0,my=0,tx=0,ty=0;
+if(!reduced){
+  window.addEventListener('mousemove', function(e){
+    tx = e.clientX/window.innerWidth*2-1;
+    ty = e.clientY/window.innerHeight*2-1;
+  });
+}
+
+/* ---------- update + draw ---------- */
+function easeOutCubic(u){ u=Math.max(0,Math.min(1,u)); return 1-Math.pow(1-u,3); }
+
+function update(dt){
+  var dtf=dt/16.7;
+  mx += (tx-mx)*Math.min(1,0.05*dtf);
+  my += (ty-my)*Math.min(1,0.05*dtf);
+
+  Object.keys(CL).forEach(function(k){
+    var c=CL[k];
+    var rate = c.target>c.e ? 0.12 : 0.028;
+    c.e += (c.target-c.e)*(1-Math.pow(1-rate,dtf));
+  });
+
+  for(var i=0;i<P.length;i++){
+    var p=P[i];
+    if(!reduced) p.ang += p.om*dt;
+    if(p.flash>0.002) p.flash *= Math.pow(0.996,dt); else p.flash=0;
+  }
+
+  if(reduced || paused) return;
+
+  if(phase==='run'){
+    t+=dt;
+    var pr=t/DURS[cur];
+    if(pr>=0.5 && !flags.chip){ addChip(cur); flags.chip=true; }
+    if(pr>=1){
+      finishStep();
+      if(autoplay && cur<TOTAL-1){ phase='gap'; t=0; }
+      else { phase='idle'; if(done) autoplay=false; updateButtons(); }
+    }
+  } else if(phase==='gap'){
+    t+=dt;
+    if(t>=GAP){
+      if(autoplay) beginStep(cur+1);
+      else phase='idle';
+    }
+  }
+}
+
+function anchor(i){
+  var el = i<INPUT.length ? inSpans[i] : outSpans[i-INPUT.length];
+  if(!el) return null;
+  var r=el.getBoundingClientRect();
+  return {cx:r.left+r.width/2, top:r.top, bottom:r.bottom};
+}
+
+function quadPt(x1,y1,cx,cy,x2,y2,u){
+  var a=(1-u)*(1-u), b=2*(1-u)*u, d=u*u;
+  return [a*x1+b*cx+d*x2, a*y1+b*cy+d*y2];
+}
+
+function drawArrow(A,B,wgt,prog,env){
+  if(prog<=0.02 || env<=0.01) return;
+  var x1=A.cx, y1=A.top-3, x2=B.cx, y2;
+  var ccx, ccy;
+  if(Math.abs(A.top-B.top)<12){
+    /* same band: arc above the sentence */
+    y2=B.top-3;
+    ccx=(x1+x2)/2;
+    ccy=Math.min(y1,y2) - (16 + Math.abs(x2-x1)*0.18 + wgt*10);
+  } else {
+    /* output word reaching back up to an earlier word: gentle curl */
+    y2=B.bottom+3;
+    ccx=(x1+x2)/2 + (y2-y1)*0.22;
+    ccy=(y1+y2)/2 + (x1-x2)*0.22;
+  }
+  var n=24, m=Math.max(2,Math.round(n*prog));
+  octx.strokeStyle='rgb(26,127,55)';
+  octx.globalAlpha=(0.25+0.65*wgt)*env;
+  octx.lineWidth=0.8+2.2*wgt;
+  octx.lineCap='round';
+  octx.beginPath();
+  for(var k=0;k<=m;k++){
+    var u=(k/n)*prog;
+    var pt=quadPt(x1,y1,ccx,ccy,x2,y2,u);
+    if(k===0) octx.moveTo(pt[0],pt[1]); else octx.lineTo(pt[0],pt[1]);
+  }
+  octx.stroke();
+  if(prog>0.95){
+    var e=quadPt(x1,y1,ccx,ccy,x2,y2,prog);
+    var dx=2*(1-prog)*(ccx-x1)+2*prog*(x2-ccx);
+    var dy=2*(1-prog)*(ccy-y1)+2*prog*(y2-ccy);
+    var len=Math.hypot(dx,dy)||1; dx/=len; dy/=len;
+    var sz=4+3.5*wgt;
+    octx.fillStyle='rgb(26,127,55)';
+    octx.beginPath();
+    octx.moveTo(e[0],e[1]);
+    octx.lineTo(e[0]-dx*sz-dy*sz*0.5, e[1]-dy*sz+dx*sz*0.5);
+    octx.lineTo(e[0]-dx*sz+dy*sz*0.5, e[1]-dy*sz-dx*sz*0.5);
+    octx.closePath();
+    octx.fill();
+  }
+  octx.globalAlpha=1;
+}
+
+function draw(){
+  var w=window.innerWidth, h=window.innerHeight;
+  gctx.clearRect(0,0,w,h);
+  octx.clearRect(0,0,w,h);
+
+  /* galaxy centre sits behind the model box */
+  var br=boxEl.getBoundingClientRect();
+  var cx=br.left+br.width/2, cy=br.top+br.height/2;
+  var PX=-mx*80, PY=-my*48;   /* world-space parallax: nearer bands shift more on screen */
+
+  for(var i=0;i<P.length;i++){
+    var p=P[i];
+    var wx,wy,z;
+    if(p.cluster){
+      wx=p.bx + p.r*Math.cos(p.ang);
+      wy=p.by + p.r*Math.sin(p.ang)*0.6;
+      z=p.bz;
+    } else {
+      wx=p.R*Math.cos(p.ang);
+      wy=p.yBase + p.R*0.10*Math.sin(p.ang+p.phase);
+      z=p.bz + p.R*0.28*Math.sin(p.ang);
+    }
+    var lit = (p.cluster ? CL[p.cluster].e*p.wgt : 0) + p.flash*0.55;
+    z = Math.max(60, z - 170*Math.min(1.2,lit));   /* lit words ease toward the camera */
+    var s=F/(F+z);
+    p.z=z;
+    p.sx=cx+(wx+PX)*s;
+    p.sy=cy+(wy+PY)*s;
+    p.s=s;
+    p.lit=lit;
+  }
+
+  /* far first, near last */
+  var order=P.slice().sort(function(a,b){ return b.z-a.z; });
+
+  gctx.textAlign='center';
+  gctx.textBaseline='middle';
+  for(var j=0;j<order.length;j++){
+    var q=order[j];
+    var size=q.baseSize*q.s*(1+0.22*Math.min(1,q.lit));
+    if(size<2.6) continue;
+    if(q.sx<-40||q.sx>w+40||q.sy<-20||q.sy>h+20) continue;
+    var alpha=Math.min(0.95, bandAlpha(q.z)+q.lit*0.55);
+    var col = q.cluster==='liberty'
+      ? mix(C_MUTED,C_ACCENT,Math.min(1,q.lit))
+      : mix(C_MUTED,C_INK,Math.min(1,q.lit*0.9));
+    gctx.globalAlpha=alpha;
+    gctx.fillStyle=col;
+    gctx.font=(Math.round(size*2)/2)+'px ui-monospace,"SF Mono",Menlo,monospace';
+    gctx.fillText(q.word,q.sx,q.sy);
+  }
+  gctx.globalAlpha=1;
+
+  /* overlay: attention arrows + faint semantic lines */
+  var src=null, prog=0, env=0;
+  if(phase==='run'){
+    var pr=Math.min(1,t/DURS[cur]);
+    src=cur;
+    prog=easeOutCubic(pr/0.35);
+    env = pr<0.85 ? 1 : Math.max(0,(1-pr)/0.15);
+  } else if(staticShot){
+    src=5; prog=1; env=0.9;
+  }
+  if(src!==null){
+    var A=anchor(src);
+    if(A){
+      var att=ATT[src];
+      if(att){
+        for(var key in att){
+          var B=anchor(+key);
+          if(B) drawArrow(A,B,att[key],prog,env);
+        }
+      }
+      var sem=SEM[src];
+      if(sem){
+        for(var ck in sem){
+          var str=sem[ck];
+          var ca=0.12*str*env;
+          if(ca<0.004) continue;
+          octx.strokeStyle='rgb(26,127,55)';
+          octx.lineWidth=0.6;
+          octx.globalAlpha=ca;
+          for(var m2=0;m2<P.length;m2++){
+            var pp=P[m2];
+            if(pp.cluster!==ck || !pp.line) continue;
+            octx.beginPath();
+            octx.moveTo(A.cx,A.bottom+2);
+            octx.lineTo(pp.sx,pp.sy);
+            octx.stroke();
+          }
+          octx.globalAlpha=1;
+        }
+      }
+    }
+  }
+}
+
+/* ---------- canvas sizing + loops ---------- */
+function resize(){
+  var dpr=Math.min(2,window.devicePixelRatio||1);
+  [gcv,ocv].forEach(function(c){
+    c.width=Math.round(window.innerWidth*dpr);
+    c.height=Math.round(window.innerHeight*dpr);
+  });
+  gctx.setTransform(dpr,0,0,dpr,0,0);
+  octx.setTransform(dpr,0,0,dpr,0,0);
+  buildGalaxy();
+  if(reduced) renderOnce();
+}
+
+function renderOnce(){ update(0); draw(); }
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(50,now-last); last=now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+if(reduced){
+  /* final state, no motion: the whole sequence applied at once */
+  runAllInstant();
+  updateButtons();
+  requestAnimationFrame(renderOnce);
+} else {
+  requestAnimationFrame(frame);
+}
+})();
+</script>
+</body>
+</html>

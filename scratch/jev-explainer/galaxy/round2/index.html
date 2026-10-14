@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Galaxy round 2: ten iterations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+.page{max-width:1480px;margin:auto;padding:40px 30px 70px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;margin:0 0 12px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:78ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(640px,1fr));gap:28px}
+.card{border:1px solid #d8d8d8;display:flex;flex-direction:column;background:#fff}
+.frame{position:relative;width:100%;aspect-ratio:16/10;background:#f6f6f6;overflow:hidden}
+.frame iframe{position:absolute;top:0;left:0;width:200%;height:200%;border:0;transform:scale(.5);transform-origin:top left}
+.meta{padding:10px 14px;display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee}
+.meta .n{font-weight:700;font-size:15px}
+.meta .d{font-size:13.5px;color:#555;flex:1}
+.meta a{font-size:13px;color:#075bde;white-space:nowrap}
+@media(max-width:720px){.page{padding:26px 18px 50px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Galaxy round 2: ten iterations</h1>
+<p class="lede">Built on the round-1 winner (v06). New in every tile: boxed input words; the galaxy denser and hugging the diagram; the galaxy spins so the active word's cluster swings ABOVE the sentence; hovering a processed word replays its step; the model box has a blue weights-dot matrix that fires per step, with a wrapping CONTEXT row beneath that accumulates only when the weights fire. Open full-screen for a fair look; hover does not reach into the scaled iframes well.</p>
+<div class="grid">
+<div class="card"><div class="frame"><iframe src="w01-canvas-heir/index.html" loading="lazy" title="w01"></iframe></div><div class="meta"><span class="n">w01</span><span class="d">Canvas heir: v06 engine, faithful baseline, azimuth spin, 12x5 weight wave.</span><a href="w01-canvas-heir/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w02-threejs-ring/index.html" loading="lazy" title="w02"></iframe></div><div class="meta"><span class="n">w02</span><span class="d">Three.js ring: word carousel encircling the diagram, active cluster crests top centre.</span><a href="w02-threejs-ring/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w03-sphere-swing/index.html" loading="lazy" title="w03"></iframe></div><div class="meta"><span class="n">w03</span><span class="d">Sphere swing: spherical word shell, cluster patches slerp to top-front, motion trails.</span><a href="w03-sphere-swing/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w04-orbit-lanes/index.html" loading="lazy" title="w04"></iframe></div><div class="meta"><span class="n">w04</span><span class="d">Orbit lanes: concentric word orbits at different speeds, cluster arcs park overhead.</span><a href="w04-orbit-lanes/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w05-threejs-cloud/index.html" loading="lazy" title="w05"></iframe></div><div class="meta"><span class="n">w05</span><span class="d">Three.js cloud: tumbling 3D annulus, cluster members spring overhead individually.</span><a href="w05-threejs-cloud/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w06-cylinder-drum/index.html" loading="lazy" title="w06"></iframe></div><div class="meta"><span class="n">w06</span><span class="d">Cylinder drum: words wrap over and under the diagram, cluster stripes roll overhead.</span><a href="w06-cylinder-drum/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w07-vortex-pull/index.html" loading="lazy" title="w07"></iframe></div><div class="meta"><span class="n">w07</span><span class="d">Vortex pull: spiral swirl, cluster words peel off and stream to a holding orbit overhead.</span><a href="w07-vortex-pull/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w08-weights-hero/index.html" loading="lazy" title="w08"></iframe></div><div class="meta"><span class="n">w08</span><span class="d">Weights hero: dense 36x8 blue dot matrix with diagonal ripples, border shimmer per step.</span><a href="w08-weights-hero/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w09-hover-hero/index.html" loading="lazy" title="w09"></iframe></div><div class="meta"><span class="n">w09</span><span class="d">Hover hero: choreographed 600ms step replay on hover with dimming, tooltip and keyboard focus.</span><a href="w09-hover-hero/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="w10-threejs-max/index.html" loading="lazy" title="w10"></iframe></div><div class="meta"><span class="n">w10</span><span class="d">Three.js max: 3000+ dots, multi-axis tumble, camera-and-shell swing, llms-visualised energy.</span><a href="w10-threejs-max/index.html" target="_blank">open</a></div></div>
+</div>
+</div>
+</body>
+</html>
