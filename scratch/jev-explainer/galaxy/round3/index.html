@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Galaxy round 3: three iterations on w10</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+.page{max-width:1480px;margin:auto;padding:40px 30px 70px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;margin:0 0 12px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:78ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:1fr;gap:28px}
+.card{border:1px solid #d8d8d8;display:flex;flex-direction:column;background:#fff}
+.frame{position:relative;width:100%;aspect-ratio:16/9;background:#f6f6f6;overflow:hidden}
+.frame iframe{position:absolute;top:0;left:0;width:134%;height:134%;border:0;transform:scale(.75);transform-origin:top left}
+.meta{padding:10px 14px;display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee}
+.meta .n{font-weight:700;font-size:15px}
+.meta .d{font-size:13.5px;color:#555;flex:1}
+.meta a{font-size:13px;color:#075bde;white-space:nowrap}
+@media(max-width:720px){.page{padding:26px 18px 50px}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Galaxy round 3: three iterations on w10</h1>
+<p class="lede">Base: round-2 winner w10 (three.js maximal). One change each. Conceptual frame: the galaxy is the model's word space, words are moving vectors (green = in play); the blue dot lattice is the parameters, frozen by training; a forward pass is the static lattice transforming the moving points, so blue lights but never moves, and the change in the green trajectory is the computation.</p>
+<div class="grid">
+<div class="card"><div class="frame"><iframe src="x01-core-galaxy/index.html" loading="lazy" title="x01"></iframe></div><div class="meta"><span class="n">x01</span><span class="d">Core galaxy: densest directly behind the model box, thinning radially; active cluster still swings above the sentence.</span><a href="x01-core-galaxy/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="x02-words-forward/index.html" loading="lazy" title="x02"></iframe></div><div class="meta"><span class="n">x02</span><span class="d">Words forward: the active cluster flies in front of the model box, hovering above the context dots, then recedes.</span><a href="x02-words-forward/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="x03-weights-transform/index.html" loading="lazy" title="x03"></iframe></div><div class="meta"><span class="n">x03</span><span class="d">Weights transform: a green vector-dot passes through the static blue lattice, which lights along its path; it exits transformed into the context while its cluster swings overhead.</span><a href="x03-weights-transform/index.html" target="_blank">open</a></div></div>
+</div>
+</div>
+</body>
+</html>
