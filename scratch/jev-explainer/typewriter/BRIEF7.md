@@ -53,6 +53,45 @@ Two iterations, same spec, different craft (restrained vs bolder choreography; l
 `typewriter/sb02/index.html`
 Self-contained HTML, no external dependencies at all (no three.js needed), works from file://.
 
+## Amendment, 15 Oct (round 7b)
+
+Dave's feedback on sb01/sb02: drop the shared-input card and the separate instruction chips. Instead show the FULL text input above EACH column, because seeing the two inputs side by side already tells the story: the left one reads as regular prose text with embedded JSON-ish bits, the right one reads as structured JSON. The two inputs must be visibly comparable (same facts, similar length, roughly aligned). Both in monospace. Use `...` ellipses inside JSON wherever detail would add noise.
+
+Left input block (prose prompt, mono):
+
+```
+Today's scam patterns: "safe account" calls; private car
+sales demanding same-day payment. Flagged payees:
+QuickCoin Ltd, J. Marku.
+
+Rank each transaction as safe, low or high risk.
+Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}
+
+1. £14,900 to "Quick Coin Limited", new payee, 23:40,
+   "private car sale"
+2. £42 to "Tesco", regular payee, "weekly shop"
+3. £880 refund from "GymFlex", known payee
+```
+
+Right input block (typed request, mono JSON):
+
+```
+{
+  "state": {
+    "scam_patterns": ["safe account calls", "private car sales..."],
+    "flagged_payees": ["QuickCoin Ltd", "J. Marku"]
+  },
+  "questions": {
+    "txn_1": { "type": "choice", "criteria": ["safe","low","high"],
+               "instructions": "£14,900 to 'Quick Coin Limited', new payee, 23:40..." },
+    "txn_2": { ..., "instructions": "£42 to 'Tesco', regular payee..." },
+    "txn_3": { ..., "instructions": "£880 refund from 'GymFlex'..." }
+  }
+}
+```
+
+Connector lines from a shared card are no longer needed (remove them and any dispatch phase tied to them). Everything else stays: model boxes, typewriter vs stamp, counters, near-miss caption, transport bar, accuracy rules. Keep the QuickCoin Ltd / Quick Coin Limited near-miss visible in BOTH inputs.
+
 ## Verification
 
 No browser tools or MCP servers. `node --check` the extracted JS. Orchestrator screenshots afterwards. Report file path + 2-line description.

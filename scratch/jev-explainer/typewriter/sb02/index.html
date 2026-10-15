@@ -23,11 +23,8 @@
   header h1{font-size:22px;font-weight:650;letter-spacing:-0.01em}
   header p{margin-top:6px;font-size:14px;color:var(--muted)}
 
-  /* diagram wrapper: shared input, connectors, two columns */
-  #diagram{position:relative;width:min(880px,100%)}
-  #conn{position:absolute;inset:0;pointer-events:none;z-index:0}
-  #conn path{fill:none;stroke:rgba(9,105,218,.38);stroke-width:1.5;stroke-linecap:round}
-  #conn circle{fill:var(--blue);opacity:0}
+  /* diagram wrapper: two columns, rows aligned so the inputs sit side by side */
+  #diagram{position:relative;width:min(920px,100%)}
 
   .card{
     position:relative;z-index:1;
@@ -35,52 +32,24 @@
     box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
   }
 
-  /* shared input */
-  #shared{width:min(620px,100%);margin:0 auto;padding:12px 16px 14px}
-  #shared .lbl{
-    font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.16em;
-    color:var(--muted);text-align:center;margin-bottom:8px;
-  }
-  #statecard{
-    opacity:.72;border:1px solid var(--faint);border-radius:9px;background:#f7f5ef;
-    padding:6px 9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;
-    margin-bottom:9px;
-  }
-  #statecard .slbl{
-    font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.14em;
-    color:var(--accent);
-  }
-  .chip{
-    font-family:var(--mono);font-size:11px;color:var(--ink);
-    background:#f1efe9;border:1px solid var(--faint);border-radius:6px;padding:2px 7px;
-  }
-  #statecard .chip{background:#edf3ec;border-color:#cfdfd0;color:#2b5939}
-  #txns{display:flex;flex-direction:column;gap:5px}
-  #txns .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center;max-width:100%}
-
-  /* the two columns */
+  /* the two columns: one grid so each row (input, model, output, counter)
+     lines up across both sides and the two inputs are directly comparable */
   #cols{
-    display:grid;grid-template-columns:1fr 1fr;gap:26px;
-    margin-top:58px;align-items:start;
+    display:grid;grid-template-columns:1fr 1fr;
+    column-gap:26px;row-gap:10px;align-items:stretch;
   }
-  .col{display:flex;flex-direction:column;gap:10px}
 
-  .instr{
-    font-family:var(--mono);font-size:10.5px;line-height:1.55;
-    padding:7px 11px;border-radius:8px;
-    opacity:0;transform:translateY(-6px);
-    transition:opacity .4s ease,transform .4s ease;
-    position:relative;z-index:1;
+  .inputcard{padding:10px 13px 12px}
+  .inputcard .ilbl{
+    font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.14em;
+    margin-bottom:7px;
   }
-  .instr.on{opacity:1;transform:none}
-  /* the coercion: visibly bolted on, slightly askew */
-  #instrL{
-    border:1px dashed #b9b29f;background:#f6f2e6;
-    color:#5f5844;transform:translateY(-6px) rotate(-0.5deg);
+  #inL .ilbl{color:#5f5844}
+  #inR .ilbl{color:var(--blue)}
+  .inputcard pre{
+    font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink);
+    white-space:pre-wrap;word-break:break-word;
   }
-  #instrL.on{transform:rotate(-0.5deg)}
-  /* the typed schema: clean and blue */
-  #instrR{border:1px solid #b9d2ee;background:#eef4fb;color:#0a5bb5}
 
   .modelbox{padding:11px 15px 12px}
   .modelbox .title{
@@ -174,9 +143,11 @@
     *{animation:none !important;transition:none !important}
   }
   @media (max-width:759px){
-    #cols{grid-template-columns:1fr;gap:20px;margin-top:20px}
-    #conn{display:none}
-    #txns .chip{font-size:10px}
+    /* stack as two complete columns, left story first */
+    #cols{display:flex;flex-direction:column;gap:12px}
+    #inL{order:1}#boxL{order:2}#ocardL{order:3}#cntL{order:4}
+    #inR{order:5}#boxR{order:6}#ocardR{order:7}#cntR{order:8}
+    #inR{margin-top:10px}
   }
 </style>
 </head>
@@ -188,58 +159,62 @@
   </header>
 
   <div id="diagram">
-    <svg id="conn" aria-hidden="true">
-      <path id="pathL" d="M0,0"/>
-      <path id="pathR" d="M0,0"/>
-      <circle id="tipL" r="3"/>
-      <circle id="tipR" r="3"/>
-    </svg>
-
-    <section id="shared" class="card">
-      <div class="lbl">SHARED INPUT</div>
-      <div id="statecard">
-        <span class="slbl">STATE</span>
-        <span class="chip">scam patterns (2)</span>
-        <span class="chip">flagged payees: QuickCoin Ltd, J. Marku</span>
-      </div>
-      <div id="txns">
-        <span class="chip">txn_1&nbsp; &pound;14,900 &middot; Quick Coin Limited &middot; new payee &middot; 23:40 &middot; "private car sale"</span>
-        <span class="chip">txn_2&nbsp; &pound;42 &middot; Tesco &middot; regular payee &middot; "weekly shop"</span>
-        <span class="chip">txn_3&nbsp; &pound;880 &middot; GymFlex refund &middot; known payee</span>
-      </div>
-    </section>
-
     <div id="cols">
-      <div class="col">
-        <div id="instrL" class="instr">"Rank each transaction as safe, low or high risk. Reply ONLY with JSON in this exact format: {...}"</div>
-        <section class="modelbox card" id="boxL">
-          <div class="title">COMPLETION MODEL</div>
-          <div class="subtitle">a large language model</div>
-          <canvas class="weights" id="weightsL"></canvas>
-        </section>
-        <section class="ocard card" id="ocardL">
-          <span class="ghost" id="ghostL">...</span>
-          <div class="block"><span class="btxt" id="b0"></span></div>
-          <div class="block"><span class="btxt" id="b1"></span></div>
-          <div class="block"><span class="btxt" id="b2"></span></div>
-        </section>
-        <div class="counter" id="cntL">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
-      </div>
+      <section class="inputcard card" id="inL">
+        <div class="ilbl">INPUT &middot; PROSE PROMPT</div>
+<pre>Today's scam patterns: "safe account" calls; private car
+sales demanding same-day payment. Flagged payees:
+QuickCoin Ltd, J. Marku.
 
-      <div class="col">
-        <div id="instrR" class="instr">questions: txn_1..3 &middot; type: choice &middot; criteria: safe | low | high</div>
-        <section class="modelbox card" id="boxR">
-          <div class="title">DECISION MODEL</div>
-          <div class="subtitle">e.g. Jev, a System 1 model</div>
-          <canvas class="weights" id="weightsR"></canvas>
-        </section>
-        <section class="ocard card" id="ocardR">
-          <div class="flash" id="flashR"></div>
-          <span class="ghost" id="ghostR">...</span>
-          <div id="rjson"></div>
-        </section>
-        <div class="counter" id="cntR">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
-      </div>
+Rank each transaction as safe, low or high risk.
+Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}
+
+1. &pound;14,900 to "Quick Coin Limited", new payee, 23:40,
+   "private car sale"
+2. &pound;42 to "Tesco", regular payee, "weekly shop"
+3. &pound;880 refund from "GymFlex", known payee</pre>
+      </section>
+      <section class="inputcard card" id="inR">
+        <div class="ilbl">INPUT &middot; TYPED REQUEST</div>
+<pre>{
+  "state": {
+    "scam_patterns": ["safe account calls", "private car sales..."],
+    "flagged_payees": ["QuickCoin Ltd", "J. Marku"]
+  },
+  "questions": {
+    "txn_1": { "type": "choice", "criteria": ["safe","low","high"],
+               "instructions": "&pound;14,900 to 'Quick Coin Limited', new payee, 23:40..." },
+    "txn_2": { ..., "instructions": "&pound;42 to 'Tesco', regular payee..." },
+    "txn_3": { ..., "instructions": "&pound;880 refund from 'GymFlex'..." }
+  }
+}</pre>
+      </section>
+
+      <section class="modelbox card" id="boxL">
+        <div class="title">COMPLETION MODEL</div>
+        <div class="subtitle">a large language model</div>
+        <canvas class="weights" id="weightsL"></canvas>
+      </section>
+      <section class="modelbox card" id="boxR">
+        <div class="title">DECISION MODEL</div>
+        <div class="subtitle">e.g. Jev, a System 1 model</div>
+        <canvas class="weights" id="weightsR"></canvas>
+      </section>
+
+      <section class="ocard card" id="ocardL">
+        <span class="ghost" id="ghostL">...</span>
+        <div class="block"><span class="btxt" id="b0"></span></div>
+        <div class="block"><span class="btxt" id="b1"></span></div>
+        <div class="block"><span class="btxt" id="b2"></span></div>
+      </section>
+      <section class="ocard card" id="ocardR">
+        <div class="flash" id="flashR"></div>
+        <span class="ghost" id="ghostR">...</span>
+        <div id="rjson"></div>
+      </section>
+
+      <div class="counter" id="cntL">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
+      <div class="counter" id="cntR">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
     </div>
 
     <p id="cap">Both catch <code>Quick Coin Limited</code>: a fuzzy match to yesterday's flagged <code>QuickCoin Ltd</code>. <span class="ok">The difference is not the judgement, it is how it is delivered.</span></p>
@@ -277,7 +252,8 @@ function srand(n){ var x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor
 function clamp(u){ return u<0?0:u>1?1:u; }
 function easeOut(u){ u=clamp(u); return 1-Math.pow(1-u,3); }
 
-var CONNECT_END=650;
+/* both inputs are always on the page; the run starts almost immediately */
+var RUN_START=160;
 var LEFT_TEXTS=[
   '{"txn_1": {"choice": "high"}}',
   '{"txn_2": {"choice": "safe"}}',
@@ -289,7 +265,7 @@ var TOTALCH=LEFT_TEXTS.join('').length;
 
 /* per-character times with jitter, precomputed so scrubbing is exact */
 var charTimes=[], blockStart=[], blockEnd=[];
-var cursor=CONNECT_END+80;
+var cursor=RUN_START+80;
 LEFT_TEXTS.forEach(function(txt,b){
   blockStart[b]=cursor;
   var arr=[];
@@ -303,11 +279,11 @@ LEFT_TEXTS.forEach(function(txt,b){
 });
 var LEFT_END=blockEnd[2];
 
-var SPARK_START=CONNECT_END, STAMP_T=CONNECT_END+520;
+var SPARK_START=RUN_START, STAMP_T=RUN_START+520;
 var CAPTION_T=LEFT_END+300;
 var END=CAPTION_T+550;
-var CHECKPOINTS=[CONNECT_END, blockEnd[0]+150, blockEnd[1]+150, blockEnd[2]+150, END];
-var CHECKNAMES=['Input dispatched','Call 1 answered, decision model already done','Call 2 answered','Call 3 answered','Finished'];
+var CHECKPOINTS=[blockEnd[0]+150, blockEnd[1]+150, blockEnd[2]+150, END];
+var CHECKNAMES=['Call 1 answered, decision model already done','Call 2 answered','Call 3 answered','Finished'];
 
 var ROWS=[
   {code:'  "txn_1": {"choice": "high"},', v:'high', probs:[0.06,0.14,0.80], pick:2, val:'0.80'},
@@ -318,10 +294,6 @@ var PLABELS=['safe','low','high'];
 
 /* ---------- DOM ---------- */
 var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var diagEl=document.getElementById('diagram');
-var sharedEl=document.getElementById('shared');
-var boxL=document.getElementById('boxL'), boxR=document.getElementById('boxR');
-var instrL=document.getElementById('instrL'), instrR=document.getElementById('instrR');
 var ghostL=document.getElementById('ghostL'), ghostR=document.getElementById('ghostR');
 var ocardR=document.getElementById('ocardR');
 var flashR=document.getElementById('flashR');
@@ -428,49 +400,6 @@ function makeWeights(canvas){
 var WL=makeWeights(document.getElementById('weightsL'));
 var WR=makeWeights(document.getElementById('weightsR'));
 
-/* ---------- connectors from the shared input into each model box ---------- */
-var svg=document.getElementById('conn');
-var CONNS=[
-  {path:document.getElementById('pathL'), tip:document.getElementById('tipL'), box:boxL, len:0},
-  {path:document.getElementById('pathR'), tip:document.getElementById('tipR'), box:boxR, len:0}
-];
-var connOK=false;
-function layoutConn(){
-  if(window.innerWidth<760){ connOK=false; return; }
-  connOK=true;
-  var wr=diagEl.getBoundingClientRect();
-  svg.setAttribute('width',wr.width);
-  svg.setAttribute('height',wr.height);
-  svg.setAttribute('viewBox','0 0 '+wr.width+' '+wr.height);
-  var s=sharedEl.getBoundingClientRect();
-  var sx=s.left+s.width/2-wr.left, sy=s.bottom-wr.top;
-  CONNS.forEach(function(cn){
-    var b=cn.box.getBoundingClientRect();
-    var tx=b.left+b.width/2-wr.left, ty=b.top-wr.top;
-    cn.path.setAttribute('d',
-      'M'+sx.toFixed(1)+','+(sy+2).toFixed(1)+
-      ' C'+sx.toFixed(1)+','+(sy+48).toFixed(1)+
-      ' '+tx.toFixed(1)+','+(ty-54).toFixed(1)+
-      ' '+tx.toFixed(1)+','+(ty-3).toFixed(1));
-    cn.len=cn.path.getTotalLength();
-    cn.path.style.strokeDasharray=cn.len;
-  });
-}
-function renderConn(p){
-  if(!connOK) return;
-  CONNS.forEach(function(cn){
-    cn.path.style.strokeDashoffset=String(cn.len*(1-p));
-    if(p>0.02&&p<0.985){
-      var pt=cn.path.getPointAtLength(cn.len*p);
-      cn.tip.setAttribute('cx',pt.x.toFixed(1));
-      cn.tip.setAttribute('cy',pt.y.toFixed(1));
-      cn.tip.style.opacity='0.9';
-    } else {
-      cn.tip.style.opacity='0';
-    }
-  });
-}
-
 /* ---------- state helpers ---------- */
 function charsTyped(t){
   var n=0;
@@ -497,7 +426,7 @@ function lastCharTime(t){
   return last;
 }
 function caretBlock(t){
-  if(t<CONNECT_END) return -1;
+  if(t<RUN_START) return -1;
   if(t>=LEFT_END+240) return -1;
   for(var b=0;b<3;b++) if(t<blockEnd[b]) return b;
   return 2;
@@ -505,11 +434,6 @@ function caretBlock(t){
 
 /* ---------- the one render function: full page state at time t ---------- */
 function renderAt(t,wall){
-  /* connectors draw in as the shared input dispatches to both sides */
-  renderConn(easeOut(t/CONNECT_END));
-  instrL.classList.toggle('on', t>110);
-  instrR.classList.toggle('on', t>110);
-
   /* LEFT: typewriter with jitter; weights sparkle tracks typing activity */
   for(var b=0;b<3;b++){
     var want;
@@ -525,7 +449,7 @@ function renderAt(t,wall){
       else btxt[b].textContent=LEFT_TEXTS[b].slice(0,+want.slice(1));
     }
   }
-  ghostL.style.display = t<CONNECT_END ? '' : 'none';
+  ghostL.style.display = t<RUN_START ? '' : 'none';
   var cb=caretBlock(t);
   if(cb<0){
     if(caret.parentNode) caret.parentNode.removeChild(caret);
@@ -629,7 +553,6 @@ startBtn.addEventListener('click', function(){
 /* ---------- boot ---------- */
 function relayout(){
   WL.size(); WR.size();
-  layoutConn();
   renderAt(master, 0);
 }
 window.addEventListener('resize', relayout);

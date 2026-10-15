@@ -23,54 +23,29 @@
   header h1{font-size:22px;font-weight:650;letter-spacing:-0.01em}
   header p{margin-top:6px;font-size:14px;color:var(--muted)}
 
-  /* ---------- shared input ---------- */
-  #shared{
-    width:min(620px,100%);margin:0 auto;
-    border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
-    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
-    padding:12px 16px 14px;
-  }
+  /* ---------- the two columns: explicit grid rows keep each pair aligned ---------- */
+  #cols{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;align-items:stretch}
+  .cL{grid-column:1}
+  .cR{grid-column:2}
+  .r1{grid-row:1}.r2{grid-row:2}.r3{grid-row:3}.r4{grid-row:4}
+
   .cardlabel{
     font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.16em;
     color:var(--muted);text-align:center;
   }
-  #statechips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:7px 0 10px}
-  .chip{
-    font-family:var(--mono);font-size:11px;color:var(--muted);
-    background:#f1efe9;border:1px solid var(--faint);border-radius:6px;padding:2px 7px;
-  }
-  .chip .k{color:var(--accent)}
-  #txns{display:flex;flex-direction:column;gap:5px}
-  .txn{
-    font-family:var(--mono);font-size:11.5px;color:var(--ink);
-    background:#f6f4ef;border:1px solid var(--faint);border-radius:7px;
-    padding:4px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  .txn b{font-weight:700}
+  .cardlabel.blue{color:var(--blue)}
 
-  /* ---------- connector: one stub splitting to both columns ---------- */
-  #connector{position:relative;height:26px}
-  #connector span{position:absolute;background:var(--faint)}
-  #connector .top{left:50%;top:0;width:1px;height:13px}
-  #connector .rail{left:25%;right:25%;top:13px;height:1px}
-  #connector .l{left:25%;top:13px;width:1px;height:13px}
-  #connector .r{right:25%;top:13px;width:1px;height:13px}
-
-  /* ---------- the two columns ---------- */
-  #cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
-  .col{display:flex;flex-direction:column;gap:10px;min-width:0}
-
-  .instr{
-    font-family:var(--mono);font-size:11px;line-height:1.55;color:var(--muted);
-    border-radius:8px;padding:6px 10px;
+  /* ---------- per-column full input, two shapes of the same facts ---------- */
+  .inputcard{
+    border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
+    padding:10px 14px 12px;min-width:0;
   }
-  .instr.coerce{border:1px dashed #c9c2b4;background:#f6f4ef}
-  .instr.schema{border:1px solid #bcd3ee;background:#f2f7fd;color:#3b5b80}
-  .instr .lab{
-    display:block;font-size:9.5px;font-weight:700;letter-spacing:0.14em;
-    color:var(--muted);margin-bottom:3px;
+  .inputcard pre{
+    font-family:var(--mono);font-size:10.5px;line-height:1.65;color:var(--ink);
+    white-space:pre-wrap;overflow-wrap:break-word;margin-top:7px;
   }
-  .instr.schema .lab{color:var(--blue)}
+  .inputcard .k{color:var(--accent)}
 
   .modelbox{
     border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
@@ -176,9 +151,10 @@
   }
   @media (max-width:680px){
     #cols{grid-template-columns:1fr}
-    #connector{display:none}
+    .cL,.cR{grid-column:1}
+    .cL.r1{grid-row:1}.cL.r2{grid-row:2}.cL.r3{grid-row:3}.cL.r4{grid-row:4}
+    .cR.r1{grid-row:5}.cR.r2{grid-row:6}.cR.r3{grid-row:7}.cR.r4{grid-row:8}
     header h1{font-size:19px}
-    .txn{white-space:normal}
   }
 </style>
 </head>
@@ -186,56 +162,60 @@
 <main>
   <header>
     <h1>One answer at a time, or all at once</h1>
-    <p>Two ways to get a judgement from a model. Same input, same question; what differs is how the answer comes out.</p>
+    <p>Two ways to get a judgement from a model. Same facts, same question; what differs is how you ask, and how the answer comes out.</p>
   </header>
 
-  <section id="shared">
-    <div class="cardlabel">STATE · SHARED INPUT</div>
-    <div id="statechips">
-      <span class="chip">scam patterns (2)</span>
-      <span class="chip">flagged payees: <span class="k">QuickCoin Ltd, J. Marku</span></span>
-    </div>
-    <div id="txns">
-      <div class="txn"><b>txn_1</b>  £14,900 · Quick Coin Limited · new payee · 23:40 · "private car sale"</div>
-      <div class="txn"><b>txn_2</b>  £42 · Tesco · regular payee · "weekly shop"</div>
-      <div class="txn"><b>txn_3</b>  £880 · GymFlex refund · known payee</div>
-    </div>
-  </section>
-
-  <div id="connector" aria-hidden="true">
-    <span class="top"></span><span class="rail"></span><span class="l"></span><span class="r"></span>
-  </div>
-
   <section id="cols">
-    <div class="col">
-      <div class="instr coerce">
-        <span class="lab">INSTRUCTION, BOLTED ON IN THE PROMPT</span>
-        "Rank each transaction as safe, low or high risk. Reply ONLY with JSON in this exact format: {...}"
-      </div>
-      <div class="modelbox">
-        <div class="title">COMPLETION MODEL</div>
-        <div class="subtitle">a large language model</div>
-        <canvas id="wL"></canvas>
-      </div>
-      <div class="outcard" id="outL">
-        <div class="jline"><span class="code" id="lc0"></span></div>
-        <div class="jline"><span class="code" id="lc1"></span></div>
-        <div class="jline"><span class="code" id="lc2"></span></div>
-      </div>
-      <div class="counter" id="cntL">calls: 0 · passes: 0 · output tokens: 0</div>
+    <div class="inputcard cL r1">
+      <div class="cardlabel">INPUT · PROSE PROMPT</div>
+      <pre>Today's scam patterns: "safe account" calls; private car
+sales demanding same-day payment. Flagged payees:
+<span class="k">QuickCoin Ltd</span>, J. Marku.
+
+Rank each transaction as safe, low or high risk.
+Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}
+
+1. £14,900 to "<span class="k">Quick Coin Limited</span>", new payee, 23:40,
+   "private car sale"
+2. £42 to "Tesco", regular payee, "weekly shop"
+3. £880 refund from "GymFlex", known payee</pre>
     </div>
 
-    <div class="col">
-      <div class="instr schema">
-        <span class="lab">TYPED SCHEMA</span>
-        questions: txn_1..3 · type: choice · criteria: safe | low | high
-      </div>
-      <div class="modelbox">
-        <div class="title">DECISION MODEL</div>
-        <div class="subtitle">e.g. Jev, a System 1 model</div>
-        <canvas id="wR"></canvas>
-      </div>
-      <div class="outcard" id="outR">
+    <div class="inputcard cR r1">
+      <div class="cardlabel blue">INPUT · TYPED REQUEST</div>
+      <pre>{
+  "state": {
+    "scam_patterns": ["safe account calls", "private car sales..."],
+    "flagged_payees": ["<span class="k">QuickCoin Ltd</span>", "J. Marku"]
+  },
+  "questions": {
+    "txn_1": { "type": "choice", "criteria": ["safe","low","high"],
+               "instructions": "£14,900 to '<span class="k">Quick Coin Limited</span>', new payee, 23:40..." },
+    "txn_2": { ..., "instructions": "£42 to 'Tesco', regular payee..." },
+    "txn_3": { ..., "instructions": "£880 refund from 'GymFlex'..." }
+  }
+}</pre>
+    </div>
+
+    <div class="modelbox cL r2">
+      <div class="title">COMPLETION MODEL</div>
+      <div class="subtitle">a large language model</div>
+      <canvas id="wL"></canvas>
+    </div>
+
+    <div class="modelbox cR r2">
+      <div class="title">DECISION MODEL</div>
+      <div class="subtitle">e.g. Jev, a System 1 model</div>
+      <canvas id="wR"></canvas>
+    </div>
+
+    <div class="outcard cL r3" id="outL">
+      <div class="jline"><span class="code" id="lc0"></span></div>
+      <div class="jline"><span class="code" id="lc1"></span></div>
+      <div class="jline"><span class="code" id="lc2"></span></div>
+    </div>
+
+    <div class="outcard cR r3" id="outR">
         <div class="inner">
           <div class="jline">
             <span class="code">{"txn_1": {"choice": <span class="v">"high"</span>},</span>
@@ -250,9 +230,10 @@
             <span class="bars" title="p(safe) 0.91 · p(low) 0.07 · p(high) 0.02"><i class="pick" style="width:31px"></i><i style="width:3px"></i><i style="width:2px"></i><em>0.91</em></span>
           </div>
         </div>
-      </div>
-      <div class="counter" id="cntR">calls: 0 · passes: 0 · output tokens: 0</div>
     </div>
+
+    <div class="counter cL r4" id="cntL">calls: 0 · passes: 0 · output tokens: 0</div>
+    <div class="counter cR r4" id="cntR">calls: 0 · passes: 0 · output tokens: 0</div>
   </section>
 
   <p id="verdict">Both catch <span class="key">"Quick Coin Limited"</span>: a fuzzy match to yesterday's flagged <span class="key">"QuickCoin Ltd"</span>. The difference is not the judgement, it is how it is delivered.</p>
