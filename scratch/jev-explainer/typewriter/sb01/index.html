@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One answer at a time, or all at once</title>
+<style>
+  :root{
+    --bg:#faf9f6; --ink:#24292f; --muted:#6e7681; --faint:#d8d5cd;
+    --accent:#1a7f37; --blue:#0969da;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow-x:hidden}
+
+  main{
+    min-height:100vh;max-width:880px;margin:0 auto;
+    display:flex;flex-direction:column;align-items:stretch;justify-content:center;
+    gap:18px;padding:30px 16px;
+  }
+  header{text-align:center;max-width:640px;margin:0 auto}
+  header h1{font-size:22px;font-weight:650;letter-spacing:-0.01em}
+  header p{margin-top:6px;font-size:14px;color:var(--muted)}
+
+  /* ---------- shared input ---------- */
+  #shared{
+    width:min(620px,100%);margin:0 auto;
+    border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
+    padding:12px 16px 14px;
+  }
+  .cardlabel{
+    font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.16em;
+    color:var(--muted);text-align:center;
+  }
+  #statechips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:7px 0 10px}
+  .chip{
+    font-family:var(--mono);font-size:11px;color:var(--muted);
+    background:#f1efe9;border:1px solid var(--faint);border-radius:6px;padding:2px 7px;
+  }
+  .chip .k{color:var(--accent)}
+  #txns{display:flex;flex-direction:column;gap:5px}
+  .txn{
+    font-family:var(--mono);font-size:11.5px;color:var(--ink);
+    background:#f6f4ef;border:1px solid var(--faint);border-radius:7px;
+    padding:4px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .txn b{font-weight:700}
+
+  /* ---------- connector: one stub splitting to both columns ---------- */
+  #connector{position:relative;height:26px}
+  #connector span{position:absolute;background:var(--faint)}
+  #connector .top{left:50%;top:0;width:1px;height:13px}
+  #connector .rail{left:25%;right:25%;top:13px;height:1px}
+  #connector .l{left:25%;top:13px;width:1px;height:13px}
+  #connector .r{right:25%;top:13px;width:1px;height:13px}
+
+  /* ---------- the two columns ---------- */
+  #cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:10px;min-width:0}
+
+  .instr{
+    font-family:var(--mono);font-size:11px;line-height:1.55;color:var(--muted);
+    border-radius:8px;padding:6px 10px;
+  }
+  .instr.coerce{border:1px dashed #c9c2b4;background:#f6f4ef}
+  .instr.schema{border:1px solid #bcd3ee;background:#f2f7fd;color:#3b5b80}
+  .instr .lab{
+    display:block;font-size:9.5px;font-weight:700;letter-spacing:0.14em;
+    color:var(--muted);margin-bottom:3px;
+  }
+  .instr.schema .lab{color:var(--blue)}
+
+  .modelbox{
+    border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
+    padding:11px 14px 12px;
+  }
+  .modelbox .title{
+    font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.16em;
+    color:var(--ink);text-align:center;
+  }
+  .modelbox .subtitle{
+    font-family:var(--mono);font-size:10.5px;color:var(--muted);
+    text-align:center;margin-top:2px;margin-bottom:8px;
+  }
+  .modelbox canvas{display:block;width:100%;height:56px}
+
+  .outcard{
+    border:1px solid var(--faint);border-radius:10px;background:#fffdf9;
+    padding:9px 12px;min-height:76px;
+    font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--ink);
+  }
+  .jline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:21px}
+  .jline .code{white-space:pre}
+  .v{color:var(--accent);font-weight:600}
+  #caret{
+    display:inline-block;width:7px;height:13px;background:var(--ink);
+    vertical-align:-1px;margin-left:1px;
+    animation:blink 1.06s steps(1) infinite;
+  }
+  @keyframes blink{50%{opacity:0}}
+
+  /* right side stamps in as one frame */
+  #outR .inner{opacity:0}
+  #outR.stamped .inner{opacity:1}
+  #outR.stamped.live .inner{animation:stamp .3s ease-out}
+  @keyframes stamp{
+    0%{transform:scale(1.03)}
+    22%{transform:scale(1.03)}
+    100%{transform:none}
+  }
+  #outR.stamped.live{animation:stampflash .3s ease-out}
+  @keyframes stampflash{
+    0%{border-color:var(--blue);box-shadow:0 0 0 3px rgba(9,105,218,.10)}
+    100%{border-color:var(--faint);box-shadow:none}
+  }
+  .bars{display:inline-flex;align-items:center;gap:2px;flex:none}
+  .bars i{display:inline-block;height:5px;border-radius:2px;background:var(--faint)}
+  .bars i.pick{background:var(--accent)}
+  .bars em{font-style:normal;font-size:9.5px;color:var(--muted);margin-left:4px}
+
+  .counter{
+    font-family:var(--mono);font-size:10.5px;color:var(--muted);
+    text-align:center;min-height:15px;transition:color .3s;
+  }
+  .counter.hot{color:var(--ink)}
+
+  #verdict{
+    font-size:12.5px;color:var(--muted);text-align:center;max-width:560px;
+    margin:2px auto 0;line-height:1.6;
+    opacity:0;transition:opacity .6s ease;
+  }
+  #verdict.show{opacity:1}
+  #verdict .key{color:var(--accent)}
+
+  /* ---------- transport bar ---------- */
+  #controlsWrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px}
+  #transport{
+    display:flex;align-items:center;gap:7px;
+    background:#fffdf9;border:1px solid var(--faint);border-radius:999px;
+    padding:7px 10px;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 6px 20px rgba(36,41,47,.06);
+  }
+  .tbtn{
+    width:34px;height:34px;border-radius:50%;border:none;padding:0;
+    background:var(--ink);color:var(--bg);cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .15s,transform .12s,opacity .15s;
+  }
+  .tbtn svg{width:13px;height:13px;display:block}
+  .tbtn:hover:not(:disabled){background:#3a4149}
+  .tbtn:active:not(:disabled){transform:scale(.88)}
+  .tbtn:disabled{opacity:.35;cursor:default}
+  .tbtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  #playBtn{width:40px;height:40px}
+  #playBtn svg{width:15px;height:15px}
+  #playBtn .ic-pause{display:none}
+  #playBtn.playing .ic-play{display:none}
+  #playBtn.playing .ic-pause{display:block}
+  #dots{display:flex;gap:7px;align-items:center;padding:0 9px}
+  .sdot{
+    width:8px;height:8px;border-radius:50%;border:none;padding:0;
+    background:var(--faint);cursor:pointer;transition:background .2s,transform .2s;
+  }
+  .sdot:hover{background:var(--muted)}
+  .sdot.cur{background:var(--ink);transform:scale(1.3)}
+
+  footer{font-size:12px;color:var(--muted);text-align:center;max-width:600px;margin:0 auto;line-height:1.6}
+  footer .keyb{color:var(--blue)}
+  footer .key{color:var(--accent)}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important}
+  }
+  @media (max-width:680px){
+    #cols{grid-template-columns:1fr}
+    #connector{display:none}
+    header h1{font-size:19px}
+    .txn{white-space:normal}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>One answer at a time, or all at once</h1>
+    <p>Two ways to get a judgement from a model. Same input, same question; what differs is how the answer comes out.</p>
+  </header>
+
+  <section id="shared">
+    <div class="cardlabel">STATE · SHARED INPUT</div>
+    <div id="statechips">
+      <span class="chip">scam patterns (2)</span>
+      <span class="chip">flagged payees: <span class="k">QuickCoin Ltd, J. Marku</span></span>
+    </div>
+    <div id="txns">
+      <div class="txn"><b>txn_1</b>  £14,900 · Quick Coin Limited · new payee · 23:40 · "private car sale"</div>
+      <div class="txn"><b>txn_2</b>  £42 · Tesco · regular payee · "weekly shop"</div>
+      <div class="txn"><b>txn_3</b>  £880 · GymFlex refund · known payee</div>
+    </div>
+  </section>
+
+  <div id="connector" aria-hidden="true">
+    <span class="top"></span><span class="rail"></span><span class="l"></span><span class="r"></span>
+  </div>
+
+  <section id="cols">
+    <div class="col">
+      <div class="instr coerce">
+        <span class="lab">INSTRUCTION, BOLTED ON IN THE PROMPT</span>
+        "Rank each transaction as safe, low or high risk. Reply ONLY with JSON in this exact format: {...}"
+      </div>
+      <div class="modelbox">
+        <div class="title">COMPLETION MODEL</div>
+        <div class="subtitle">a large language model</div>
+        <canvas id="wL"></canvas>
+      </div>
+      <div class="outcard" id="outL">
+        <div class="jline"><span class="code" id="lc0"></span></div>
+        <div class="jline"><span class="code" id="lc1"></span></div>
+        <div class="jline"><span class="code" id="lc2"></span></div>
+      </div>
+      <div class="counter" id="cntL">calls: 0 · passes: 0 · output tokens: 0</div>
+    </div>
+
+    <div class="col">
+      <div class="instr schema">
+        <span class="lab">TYPED SCHEMA</span>
+        questions: txn_1..3 · type: choice · criteria: safe | low | high
+      </div>
+      <div class="modelbox">
+        <div class="title">DECISION MODEL</div>
+        <div class="subtitle">e.g. Jev, a System 1 model</div>
+        <canvas id="wR"></canvas>
+      </div>
+      <div class="outcard" id="outR">
+        <div class="inner">
+          <div class="jline">
+            <span class="code">{"txn_1": {"choice": <span class="v">"high"</span>},</span>
+            <span class="bars" title="p(safe) 0.06 · p(low) 0.14 · p(high) 0.80"><i style="width:3px"></i><i style="width:5px"></i><i class="pick" style="width:27px"></i><em>0.80</em></span>
+          </div>
+          <div class="jline">
+            <span class="code"> "txn_2": {"choice": <span class="v">"safe"</span>},</span>
+            <span class="bars" title="p(safe) 0.97 · p(low) 0.02 · p(high) 0.01"><i class="pick" style="width:33px"></i><i style="width:2px"></i><i style="width:2px"></i><em>0.97</em></span>
+          </div>
+          <div class="jline">
+            <span class="code"> "txn_3": {"choice": <span class="v">"safe"</span>}}</span>
+            <span class="bars" title="p(safe) 0.91 · p(low) 0.07 · p(high) 0.02"><i class="pick" style="width:31px"></i><i style="width:3px"></i><i style="width:2px"></i><em>0.91</em></span>
+          </div>
+        </div>
+      </div>
+      <div class="counter" id="cntR">calls: 0 · passes: 0 · output tokens: 0</div>
+    </div>
+  </section>
+
+  <p id="verdict">Both catch <span class="key">"Quick Coin Limited"</span>: a fuzzy match to yesterday's flagged <span class="key">"QuickCoin Ltd"</span>. The difference is not the judgement, it is how it is delivered.</p>
+
+  <div id="controlsWrap">
+    <div id="transport" role="group" aria-label="Playback controls">
+      <button id="startBtn" class="tbtn" type="button" aria-label="Back to start" disabled>
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.5h2v11H3z"/><path d="M13 2.5v11L6.2 8z"/></svg>
+      </button>
+      <button id="backBtn" class="tbtn" type="button" aria-label="Step back" disabled>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3 5.5 8l5 5"/></svg>
+      </button>
+      <div id="dots"></div>
+      <button id="playBtn" class="tbtn" type="button" aria-label="Play">
+        <svg class="ic-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 2.8l8.4 5.2L5 13.2z"/></svg>
+        <svg class="ic-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3h2.8v10H4z"/><path d="M9.2 3H12v10H9.2z"/></svg>
+      </button>
+      <button id="stepBtn" class="tbtn" type="button" aria-label="Step forward">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3l5 5-5 5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <footer>
+    <span class="keyb">Blue</span> is the model's weights firing.
+    On the left, every output token is another full pass through the weights, one call per question.
+    On the right, one pass scores every question at once and the probabilities are read off directly.
+    <span class="key">Green</span> marks the verdicts; both sides reach the same ones.
+    Counts are approximate; words stand in for tokens.
+  </footer>
+</main>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- data ---------- */
+var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+var TXNS = [
+  {id:'txn_1', choice:'high'},
+  {id:'txn_2', choice:'safe'},
+  {id:'txn_3', choice:'safe'}
+];
+var BLOCKS = TXNS.map(function(t){
+  return '{"' + t.id + '": {"choice": "' + t.choice + '"}}';
+});
+/* completed blocks re-render with the verdict word in green */
+var BLOCK_HTML = TXNS.map(function(t){
+  return '{"' + t.id + '": {"choice": <span class="v">"' + t.choice + '"</span>}}';
+});
+
+/* ---------- deterministic timeline (everything derives from t, ms) ---------- */
+var CHAR_MS = 1000/32;           /* ~32 chars per second */
+var GAP = 650;                   /* pause between calls */
+var STAMP = 550;                 /* right side: one sparkle burst, then the stamp */
+var TYPE = BLOCKS.map(function(b){ return b.length*CHAR_MS; });
+var START = [], acc = 0;
+for(var bi=0;bi<BLOCKS.length;bi++){ START.push(acc); acc += TYPE[bi]+GAP; }
+var END = START[2]+TYPE[2];
+var ENDS = BLOCKS.map(function(b,i){ return START[i]+TYPE[i]; });
+
+/* approximate output-token totals per the article's fraud example; the
+   animation abbreviates the typing, the counters show the real shape */
+var TOK_CUM = [53,107,160];
+
+/* ---------- DOM refs ---------- */
+var codeEls = [document.getElementById('lc0'),document.getElementById('lc1'),document.getElementById('lc2')];
+var outR = document.getElementById('outR');
+var cntL = document.getElementById('cntL');
+var cntR = document.getElementById('cntR');
+var verdict = document.getElementById('verdict');
+var playBtn = document.getElementById('playBtn');
+var startBtn = document.getElementById('startBtn');
+var backBtn = document.getElementById('backBtn');
+var stepBtn = document.getElementById('stepBtn');
+var dotsEl = document.getElementById('dots');
+
+var caret = document.createElement('span');
+caret.id = 'caret';
+
+var dotEls = BLOCKS.map(function(_,i){
+  var d=document.createElement('button');
+  d.className='sdot'; d.type='button';
+  d.setAttribute('aria-label','Call '+(i+1)+': '+TXNS[i].id);
+  d.addEventListener('click', function(){ scrubTo(i); });
+  dotsEl.appendChild(d);
+  return d;
+});
+
+/* ---------- weights matrix: blue dot grid, sparkle only ---------- */
+function makeWeights(cv){
+  var ctx = cv.getContext('2d');
+  var W = {cells:[], lit:[], w:0, h:0, rows:4, firedAt:-1};
+  function size(){
+    var dpr = Math.min(2, window.devicePixelRatio||1);
+    var r = cv.getBoundingClientRect();
+    W.w = r.width; W.h = r.height;
+    cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    var cols = Math.max(10, Math.floor(r.width/13.5));
+    W.cells = [];
+    var gx = r.width/cols, gy = r.height/W.rows;
+    for(var ry=0;ry<W.rows;ry++)
+      for(var cx=0;cx<cols;cx++)
+        W.cells.push({x:gx*(cx+0.5), y:gy*(ry+0.5), ph:Math.random()*6.283});
+  }
+  function fire(clock){
+    W.firedAt = clock;
+    W.lit = [];
+    if(!W.cells.length) return;
+    var count = Math.min(W.cells.length, 16+((Math.random()*8)|0));
+    var used = {}, guard = 0;
+    while(W.lit.length<count && guard<500){
+      guard++;
+      var idx = (Math.random()*W.cells.length)|0;
+      if(used[idx]) continue;
+      used[idx] = 1;
+      W.lit.push({idx:idx, delay:Math.random()*160});
+    }
+  }
+  function draw(env, clock){
+    ctx.clearRect(0,0,W.w,W.h);
+    var litMap = null;
+    if(env>0.01 && W.firedAt>=0){
+      litMap = {};
+      var since = clock-W.firedAt;
+      for(var li=0;li<W.lit.length;li++){
+        var L = W.lit[li];
+        var u = (since-L.delay)/200;
+        if(u>0) litMap[L.idx] = Math.min(1,u)*env;
+      }
+    }
+    for(var i=0;i<W.cells.length;i++){
+      var cell = W.cells[i];
+      var inten = 0;
+      if(litMap && litMap[i]!==undefined){
+        var tw = 0.52+0.33*Math.sin(clock*0.0062+cell.ph*5.1)
+                     +0.15*Math.sin(clock*0.0027+cell.ph*2.3);
+        inten = litMap[i]*Math.max(0.15,tw);
+      }
+      var a = Math.min(0.97, 0.14+0.85*inten);
+      ctx.fillStyle = 'rgba(9,105,218,'+a.toFixed(3)+')';
+      ctx.beginPath();
+      ctx.arc(cell.x, cell.y, 1.8+1.8*inten, 0, 6.2832);
+      ctx.fill();
+    }
+  }
+  return {size:size, fire:fire, draw:draw, W:W};
+}
+var wL = makeWeights(document.getElementById('wL'));
+var wR = makeWeights(document.getElementById('wR'));
+
+/* ---------- render: project the full page state from time t ---------- */
+var lastHtml = ['','',''];
+var lastCntL = '', lastCntR = '';
+var lastStamped = null, lastDot = -2, lastDone = null;
+
+function typedChars(t,i){
+  if(t<=START[i]) return 0;
+  return Math.min(BLOCKS[i].length, Math.floor((t-START[i])/CHAR_MS));
+}
+
+function leftEnvelope(t){
+  for(var i=0;i<3;i++){
+    if(t>=START[i] && t<ENDS[i]) return 1;
+    if(t>=ENDS[i] && t<ENDS[i]+300) return Math.max(0, 1-(t-ENDS[i])/300);
+  }
+  return 0;
+}
+
+function rightEnvelope(t){
+  if(t<=0) return 0;
+  if(t<STAMP) return Math.min(1, t/150);
+  return Math.max(0, 1-(t-STAMP)/400);
+}
+
+function tokensAt(t){
+  var tok = 0;
+  for(var i=0;i<3;i++){
+    var prev = i===0?0:TOK_CUM[i-1];
+    var ch = typedChars(t,i);
+    if(ch<=0) continue;
+    tok = prev + (ch/BLOCKS[i].length)*(TOK_CUM[i]-prev);
+  }
+  return Math.round(tok);
+}
+
+function render(t, live){
+  /* left typewriter */
+  var caretPlaced = false;
+  for(var i=0;i<3;i++){
+    var ch = typedChars(t,i);
+    var html;
+    if(ch>=BLOCKS[i].length) html = BLOCK_HTML[i];
+    else html = escapeHtml(BLOCKS[i].slice(0,ch));
+    if(html!==lastHtml[i]){ codeEls[i].innerHTML = html; lastHtml[i] = html; }
+    if(!caretPlaced && t<END && t>=START[i] && t<START[i]+TYPE[i]+GAP*0.5){
+      if(ch<BLOCKS[i].length || t<ENDS[i]+GAP*0.5){
+        codeEls[i].appendChild(caret);
+        caretPlaced = true;
+      }
+    }
+  }
+  if((!caretPlaced || t>=END) && caret.parentNode) caret.parentNode.removeChild(caret);
+
+  /* left counters */
+  var calls = 0;
+  for(i=0;i<3;i++) if(t>START[i]) calls++;
+  var tok = tokensAt(t);
+  var txt;
+  if(calls===0) txt = 'calls: 0 · passes: 0 · output tokens: 0';
+  else txt = 'calls: '+calls+' · passes: ~'+tok+' (one per output token) · output tokens: ~'+tok;
+  if(txt!==lastCntL){ cntL.textContent = txt; lastCntL = txt; }
+  cntL.classList.toggle('hot', t>0 && t<END);
+
+  /* right stamp + counter */
+  var stamped = t>=STAMP;
+  if(stamped!==lastStamped){
+    outR.classList.toggle('stamped', stamped);
+    outR.classList.toggle('live', stamped && !!live && !reduced);
+    var rtxt = stamped
+      ? 'calls: 1 · passes: 1 (fan-out) · output tokens: 0 (typed scores)'
+      : 'calls: 0 · passes: 0 · output tokens: 0';
+    if(rtxt!==lastCntR){ cntR.textContent = rtxt; lastCntR = rtxt; }
+    cntR.classList.toggle('hot', stamped);
+    lastStamped = stamped;
+  }
+
+  /* dots + verdict + buttons */
+  var dot = -1;
+  for(i=0;i<3;i++) if(t>START[i]) dot = i;
+  if(dot!==lastDot){
+    for(i=0;i<3;i++) dotEls[i].classList.toggle('cur', i===dot);
+    lastDot = dot;
+  }
+  var done = t>=END;
+  if(done!==lastDone){
+    verdict.classList.toggle('show', done);
+    lastDone = done;
+  }
+  startBtn.disabled = t<=0;
+  backBtn.disabled = t<=0;
+  stepBtn.disabled = done;
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ---------- engine ---------- */
+var tCur = 0, playing = false, clock = 0, lastFireL = -1e9;
+
+function updateButtons(){
+  playBtn.classList.toggle('playing', playing);
+  playBtn.setAttribute('aria-label', tCur>=END ? 'Replay' : (playing ? 'Pause' : 'Play'));
+}
+
+function frame(now){
+  var dt = Math.min(64, now-(frame.last||now));
+  frame.last = now;
+  clock += dt;
+
+  if(playing){
+    var prev = tCur;
+    tCur = Math.min(END, tCur+dt);
+    /* right side: one burst at the start of the run */
+    if(prev<=0 && tCur>0) wR.fire(clock);
+    /* left side: churn fresh subsets the whole time it types */
+    if(leftEnvelope(tCur)>0.5 && clock-lastFireL>380){ wL.fire(clock); lastFireL = clock; }
+    if(tCur>=END){ playing = false; updateButtons(); }
+  }
+
+  render(tCur, playing || tCur>0);
+  wL.draw(leftEnvelope(tCur), clock);
+  wR.draw(rightEnvelope(tCur), clock);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+function scrubTo(k){
+  playing = false;
+  tCur = k<0 ? 0 : ENDS[k];
+  if(k>=0){ wL.fire(clock); wR.fire(clock); }
+  updateButtons();
+}
+
+playBtn.addEventListener('click', function(){
+  if(reduced){ tCur = (tCur>=END) ? 0 : END; render(tCur,false); updateButtons(); return; }
+  if(tCur>=END){ tCur = 0; playing = true; }
+  else playing = !playing;
+  if(playing && tCur<=0) wR.fire(clock);
+  updateButtons();
+});
+
+stepBtn.addEventListener('click', function(){
+  if(tCur>=END) return;
+  for(var i=0;i<3;i++){
+    if(tCur < ENDS[i]-1){ scrubTo(i); return; }
+  }
+});
+
+backBtn.addEventListener('click', function(){
+  for(var i=2;i>=0;i--){
+    if(ENDS[i] < tCur-1){ scrubTo(i); return; }
+  }
+  scrubTo(-1);
+});
+
+startBtn.addEventListener('click', function(){ scrubTo(-1); });
+
+/* ---------- boot ---------- */
+function sizeAll(){ wL.size(); wR.size(); }
+window.addEventListener('resize', sizeAll);
+sizeAll();
+updateButtons();
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

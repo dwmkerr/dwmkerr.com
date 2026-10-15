@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Typewriter vs stamp: two iterations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+.page{max-width:1480px;margin:auto;padding:40px 30px 70px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;margin:0 0 12px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:78ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:1fr;gap:28px}
+.card{border:1px solid #d8d8d8;display:flex;flex-direction:column;background:#fff}
+.frame{position:relative;width:100%;aspect-ratio:16/10;background:#f6f6f6;overflow:hidden}
+.frame iframe{position:absolute;top:0;left:0;width:134%;height:134%;border:0;transform:scale(.75);transform-origin:top left}
+.meta{padding:10px 14px;display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee}
+.meta .n{font-weight:700;font-size:15px}
+.meta .d{font-size:13.5px;color:#555;flex:1}
+.meta a{font-size:13px;color:#075bde;white-space:nowrap}
+@media(max-width:720px){.page{padding:26px 18px 50px}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Typewriter vs stamp: two iterations</h1>
+<p class="lede">Companion to the word-galaxy explainer. Same shared input (scam state plus three transactions, with the QuickCoin near-miss); the completion model is coaxed with a prose instruction and types its JSON character by character over three calls, weights sparkling the whole time; the decision model takes a typed schema, sparkles once and stamps all three answers with probability bars. Counters show calls, passes and tokens; never milliseconds or prices. Both sides reach the same verdicts.</p>
+<div class="grid">
+<div class="card"><div class="frame"><iframe src="sb01/index.html" loading="lazy" title="sb01"></iframe></div><div class="meta"><span class="n">sb01</span><span class="d">Restrained: quiet two-column grid, steady typewriter, single subtle stamp, counters tick live.</span><a href="sb01/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="sb02/index.html" loading="lazy" title="sb02"></iframe></div><div class="meta"><span class="n">sb02</span><span class="d">Bolder: animated connectors from the shared input, per-character jitter, sparkle tracks typing activity, theatrical stamp, bars grow in.</span><a href="sb02/index.html" target="_blank">open</a></div></div>
+</div>
+</div>
+</body>
+</html>

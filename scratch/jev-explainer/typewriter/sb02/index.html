@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One answer at a time, or all at once</title>
+<style>
+  :root{
+    --bg:#faf9f6; --ink:#24292f; --muted:#6e7681; --faint:#d8d5cd;
+    --accent:#1a7f37; --blue:#0969da;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow-x:hidden}
+
+  main{
+    position:relative;min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:20px;padding:30px 16px;
+  }
+  header{text-align:center;max-width:640px}
+  header h1{font-size:22px;font-weight:650;letter-spacing:-0.01em}
+  header p{margin-top:6px;font-size:14px;color:var(--muted)}
+
+  /* diagram wrapper: shared input, connectors, two columns */
+  #diagram{position:relative;width:min(880px,100%)}
+  #conn{position:absolute;inset:0;pointer-events:none;z-index:0}
+  #conn path{fill:none;stroke:rgba(9,105,218,.38);stroke-width:1.5;stroke-linecap:round}
+  #conn circle{fill:var(--blue);opacity:0}
+
+  .card{
+    position:relative;z-index:1;
+    border:1px solid var(--faint);border-radius:14px;background:#fffdf9;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 10px 34px rgba(36,41,47,.07);
+  }
+
+  /* shared input */
+  #shared{width:min(620px,100%);margin:0 auto;padding:12px 16px 14px}
+  #shared .lbl{
+    font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:0.16em;
+    color:var(--muted);text-align:center;margin-bottom:8px;
+  }
+  #statecard{
+    opacity:.72;border:1px solid var(--faint);border-radius:9px;background:#f7f5ef;
+    padding:6px 9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+    margin-bottom:9px;
+  }
+  #statecard .slbl{
+    font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:0.14em;
+    color:var(--accent);
+  }
+  .chip{
+    font-family:var(--mono);font-size:11px;color:var(--ink);
+    background:#f1efe9;border:1px solid var(--faint);border-radius:6px;padding:2px 7px;
+  }
+  #statecard .chip{background:#edf3ec;border-color:#cfdfd0;color:#2b5939}
+  #txns{display:flex;flex-direction:column;gap:5px}
+  #txns .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:center;max-width:100%}
+
+  /* the two columns */
+  #cols{
+    display:grid;grid-template-columns:1fr 1fr;gap:26px;
+    margin-top:58px;align-items:start;
+  }
+  .col{display:flex;flex-direction:column;gap:10px}
+
+  .instr{
+    font-family:var(--mono);font-size:10.5px;line-height:1.55;
+    padding:7px 11px;border-radius:8px;
+    opacity:0;transform:translateY(-6px);
+    transition:opacity .4s ease,transform .4s ease;
+    position:relative;z-index:1;
+  }
+  .instr.on{opacity:1;transform:none}
+  /* the coercion: visibly bolted on, slightly askew */
+  #instrL{
+    border:1px dashed #b9b29f;background:#f6f2e6;
+    color:#5f5844;transform:translateY(-6px) rotate(-0.5deg);
+  }
+  #instrL.on{transform:rotate(-0.5deg)}
+  /* the typed schema: clean and blue */
+  #instrR{border:1px solid #b9d2ee;background:#eef4fb;color:#0a5bb5}
+
+  .modelbox{padding:11px 15px 12px}
+  .modelbox .title{
+    font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.16em;
+    color:var(--ink);text-align:center;
+  }
+  .modelbox .subtitle{
+    font-family:var(--mono);font-size:10px;color:var(--muted);
+    text-align:center;margin-top:2px;margin-bottom:8px;
+  }
+  .weights{display:block;width:100%;height:54px}
+
+  .ocard{
+    padding:11px 13px;min-height:132px;
+    font-family:var(--mono);font-size:12px;line-height:1.75;
+    will-change:transform;
+  }
+  .ocard .flash{
+    position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:rgba(9,105,218,.15);opacity:0;
+  }
+  .ghost{color:var(--faint)}
+  .block{min-height:21px;word-break:break-all}
+  .v{color:var(--accent);font-weight:650}
+  #caret{
+    display:inline-block;width:7px;height:14px;margin-left:1px;
+    background:var(--ink);vertical-align:-2px;
+  }
+
+  #rjson{display:none}
+  #rjson .jline{color:var(--muted)}
+  .jrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .jcode{white-space:pre;word-break:normal}
+  .probs{display:flex;align-items:center;gap:6px;flex:none}
+  .pstack{display:flex;flex-direction:column;gap:2px}
+  .pb{width:36px;height:3px;background:#efece4;border-radius:2px;overflow:hidden}
+  .pb i{display:block;height:100%;width:0;background:rgba(9,105,218,.5);border-radius:2px}
+  .pb.pick i{background:var(--accent)}
+  .pv{font-size:9.5px;color:var(--accent);min-width:26px;opacity:0}
+
+  .counter{
+    font-family:var(--mono);font-size:10.5px;color:var(--muted);
+    text-align:center;line-height:1.6;min-height:17px;
+  }
+  .counter b{color:var(--ink);font-weight:650}
+
+  #cap{
+    margin-top:16px;text-align:center;font-size:12.5px;color:var(--muted);
+    max-width:560px;margin-left:auto;margin-right:auto;line-height:1.6;
+    opacity:0;transform:translateY(6px);
+  }
+  #cap code{font-family:var(--mono);font-size:11px;color:var(--ink)}
+  #cap .ok{color:var(--accent)}
+
+  /* transport bar, word-galaxy style */
+  #transport{
+    display:flex;align-items:center;gap:7px;
+    background:#fffdf9;border:1px solid var(--faint);border-radius:999px;
+    padding:7px 10px;
+    box-shadow:0 1px 2px rgba(36,41,47,.05),0 6px 20px rgba(36,41,47,.06);
+  }
+  .tbtn{
+    width:34px;height:34px;border-radius:50%;border:none;padding:0;
+    background:var(--ink);color:var(--bg);cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;
+    transition:background .15s,transform .12s,opacity .15s;
+  }
+  .tbtn svg{width:13px;height:13px;display:block}
+  .tbtn:hover:not(:disabled){background:#3a4149}
+  .tbtn:active:not(:disabled){transform:scale(.88)}
+  .tbtn:disabled{opacity:.35;cursor:default}
+  .tbtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  #playBtn{width:40px;height:40px}
+  #playBtn svg{width:15px;height:15px}
+  #playBtn .ic-pause{display:none}
+  #playBtn.playing .ic-play{display:none}
+  #playBtn.playing .ic-pause{display:block}
+  #dots{display:flex;gap:7px;align-items:center;padding:0 9px}
+  .sdot{
+    width:8px;height:8px;border-radius:50%;border:none;padding:0;
+    background:var(--faint);cursor:pointer;transition:background .2s,transform .2s;
+  }
+  .sdot:hover{background:var(--muted)}
+  .sdot.cur{background:var(--ink);transform:scale(1.3)}
+
+  footer{font-size:12px;color:var(--muted);text-align:center;max-width:600px;line-height:1.6}
+  footer .keyb{color:var(--blue)}
+  footer .key{color:var(--accent)}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important;transition:none !important}
+  }
+  @media (max-width:759px){
+    #cols{grid-template-columns:1fr;gap:20px;margin-top:20px}
+    #conn{display:none}
+    #txns .chip{font-size:10px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>One answer at a time, or all at once</h1>
+    <p>Two ways to get a judgement from a model. Same input, same question; what differs is how the answer comes out.</p>
+  </header>
+
+  <div id="diagram">
+    <svg id="conn" aria-hidden="true">
+      <path id="pathL" d="M0,0"/>
+      <path id="pathR" d="M0,0"/>
+      <circle id="tipL" r="3"/>
+      <circle id="tipR" r="3"/>
+    </svg>
+
+    <section id="shared" class="card">
+      <div class="lbl">SHARED INPUT</div>
+      <div id="statecard">
+        <span class="slbl">STATE</span>
+        <span class="chip">scam patterns (2)</span>
+        <span class="chip">flagged payees: QuickCoin Ltd, J. Marku</span>
+      </div>
+      <div id="txns">
+        <span class="chip">txn_1&nbsp; &pound;14,900 &middot; Quick Coin Limited &middot; new payee &middot; 23:40 &middot; "private car sale"</span>
+        <span class="chip">txn_2&nbsp; &pound;42 &middot; Tesco &middot; regular payee &middot; "weekly shop"</span>
+        <span class="chip">txn_3&nbsp; &pound;880 &middot; GymFlex refund &middot; known payee</span>
+      </div>
+    </section>
+
+    <div id="cols">
+      <div class="col">
+        <div id="instrL" class="instr">"Rank each transaction as safe, low or high risk. Reply ONLY with JSON in this exact format: {...}"</div>
+        <section class="modelbox card" id="boxL">
+          <div class="title">COMPLETION MODEL</div>
+          <div class="subtitle">a large language model</div>
+          <canvas class="weights" id="weightsL"></canvas>
+        </section>
+        <section class="ocard card" id="ocardL">
+          <span class="ghost" id="ghostL">...</span>
+          <div class="block"><span class="btxt" id="b0"></span></div>
+          <div class="block"><span class="btxt" id="b1"></span></div>
+          <div class="block"><span class="btxt" id="b2"></span></div>
+        </section>
+        <div class="counter" id="cntL">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
+      </div>
+
+      <div class="col">
+        <div id="instrR" class="instr">questions: txn_1..3 &middot; type: choice &middot; criteria: safe | low | high</div>
+        <section class="modelbox card" id="boxR">
+          <div class="title">DECISION MODEL</div>
+          <div class="subtitle">e.g. Jev, a System 1 model</div>
+          <canvas class="weights" id="weightsR"></canvas>
+        </section>
+        <section class="ocard card" id="ocardR">
+          <div class="flash" id="flashR"></div>
+          <span class="ghost" id="ghostR">...</span>
+          <div id="rjson"></div>
+        </section>
+        <div class="counter" id="cntR">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
+      </div>
+    </div>
+
+    <p id="cap">Both catch <code>Quick Coin Limited</code>: a fuzzy match to yesterday's flagged <code>QuickCoin Ltd</code>. <span class="ok">The difference is not the judgement, it is how it is delivered.</span></p>
+  </div>
+
+  <div id="transport" role="group" aria-label="Playback controls">
+    <button id="startBtn" class="tbtn" type="button" aria-label="Back to start" disabled>
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.5h2v11H3z"/><path d="M13 2.5v11L6.2 8z"/></svg>
+    </button>
+    <div id="dots"></div>
+    <button id="playBtn" class="tbtn" type="button" aria-label="Play">
+      <svg class="ic-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 2.8l8.4 5.2L5 13.2z"/></svg>
+      <svg class="ic-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3h2.8v10H4z"/><path d="M9.2 3H12v10H9.2z"/></svg>
+    </button>
+    <button id="stepBtn" class="tbtn" type="button" aria-label="Step forward">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3l5 5-5 5"/></svg>
+    </button>
+  </div>
+
+  <footer>
+    <span class="keyb">Blue dots</span> are the model's weights firing.
+    On the left every output character is another full pass through the weights, one call per question.
+    On the right one pass scores every question at once (fan-out), and the
+    <span class="key">verdicts</span> are read straight from typed outputs, no text generated.
+    Counts are approximate. Words stand in for tokens.
+  </footer>
+</main>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- deterministic timeline: everything renders from master t ---------- */
+function srand(n){ var x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+function clamp(u){ return u<0?0:u>1?1:u; }
+function easeOut(u){ u=clamp(u); return 1-Math.pow(1-u,3); }
+
+var CONNECT_END=650;
+var LEFT_TEXTS=[
+  '{"txn_1": {"choice": "high"}}',
+  '{"txn_2": {"choice": "safe"}}',
+  '{"txn_3": {"choice": "safe"}}'
+];
+var VERDICTS=['high','safe','safe'];
+var GAP=560;
+var TOTALCH=LEFT_TEXTS.join('').length;
+
+/* per-character times with jitter, precomputed so scrubbing is exact */
+var charTimes=[], blockStart=[], blockEnd=[];
+var cursor=CONNECT_END+80;
+LEFT_TEXTS.forEach(function(txt,b){
+  blockStart[b]=cursor;
+  var arr=[];
+  for(var i=0;i<txt.length;i++){
+    cursor+=22+srand(b*977+i*31)*34;
+    arr.push(cursor);
+  }
+  charTimes.push(arr);
+  blockEnd[b]=cursor;
+  cursor+=GAP;
+});
+var LEFT_END=blockEnd[2];
+
+var SPARK_START=CONNECT_END, STAMP_T=CONNECT_END+520;
+var CAPTION_T=LEFT_END+300;
+var END=CAPTION_T+550;
+var CHECKPOINTS=[CONNECT_END, blockEnd[0]+150, blockEnd[1]+150, blockEnd[2]+150, END];
+var CHECKNAMES=['Input dispatched','Call 1 answered, decision model already done','Call 2 answered','Call 3 answered','Finished'];
+
+var ROWS=[
+  {code:'  "txn_1": {"choice": "high"},', v:'high', probs:[0.06,0.14,0.80], pick:2, val:'0.80'},
+  {code:'  "txn_2": {"choice": "safe"},', v:'safe', probs:[0.93,0.05,0.02], pick:0, val:'0.93'},
+  {code:'  "txn_3": {"choice": "safe"}',  v:'safe', probs:[0.88,0.09,0.03], pick:0, val:'0.88'}
+];
+var PLABELS=['safe','low','high'];
+
+/* ---------- DOM ---------- */
+var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var diagEl=document.getElementById('diagram');
+var sharedEl=document.getElementById('shared');
+var boxL=document.getElementById('boxL'), boxR=document.getElementById('boxR');
+var instrL=document.getElementById('instrL'), instrR=document.getElementById('instrR');
+var ghostL=document.getElementById('ghostL'), ghostR=document.getElementById('ghostR');
+var ocardR=document.getElementById('ocardR');
+var flashR=document.getElementById('flashR');
+var rjson=document.getElementById('rjson');
+var cntL=document.getElementById('cntL'), cntR=document.getElementById('cntR');
+var capEl=document.getElementById('cap');
+var playBtn=document.getElementById('playBtn');
+var startBtn=document.getElementById('startBtn');
+var stepBtn=document.getElementById('stepBtn');
+var dotsEl=document.getElementById('dots');
+var btxt=[document.getElementById('b0'),document.getElementById('b1'),document.getElementById('b2')];
+var blockFinalHTML=LEFT_TEXTS.map(function(t,b){
+  return t.replace('"'+VERDICTS[b]+'"','<span class="v">"'+VERDICTS[b]+'"</span>');
+});
+var blockShown=['','',''];
+
+var caret=document.createElement('span');
+caret.id='caret';
+
+/* right output rows built once; bars animated by width */
+var barEls=[], valEls=[];
+(function buildRight(){
+  var head=document.createElement('div');
+  head.className='jline'; head.textContent='{"answers": {';
+  rjson.appendChild(head);
+  ROWS.forEach(function(r){
+    var row=document.createElement('div'); row.className='jrow';
+    var code=document.createElement('span'); code.className='jcode';
+    code.innerHTML=r.code.replace('"'+r.v+'"','<span class="v">"'+r.v+'"</span>');
+    var probs=document.createElement('span'); probs.className='probs';
+    var al=r.probs.map(function(p,i){ return PLABELS[i]+' '+p.toFixed(2); }).join(', ');
+    probs.setAttribute('aria-label','probabilities: '+al);
+    var stack=document.createElement('span'); stack.className='pstack';
+    var bars=[];
+    r.probs.forEach(function(p,i){
+      var pb=document.createElement('span');
+      pb.className='pb'+(i===r.pick?' pick':'');
+      pb.title=PLABELS[i]+' '+p.toFixed(2);
+      var fill=document.createElement('i');
+      pb.appendChild(fill); stack.appendChild(pb);
+      bars.push(fill);
+    });
+    var pv=document.createElement('span'); pv.className='pv';
+    pv.textContent=r.v+' '+r.val;
+    probs.appendChild(stack); probs.appendChild(pv);
+    row.appendChild(code); row.appendChild(probs);
+    rjson.appendChild(row);
+    barEls.push(bars); valEls.push(pv);
+  });
+  var tail=document.createElement('div');
+  tail.className='jline'; tail.textContent='}}';
+  rjson.appendChild(tail);
+})();
+
+var dotEls=CHECKPOINTS.map(function(cp,i){
+  var d=document.createElement('button');
+  d.className='sdot'; d.type='button';
+  d.setAttribute('aria-label','Jump to: '+CHECKNAMES[i]);
+  d.addEventListener('click',function(){
+    master=cp; playing=false; stopAt=END; updatePlay();
+    if(reduced) renderAt(master,0);
+  });
+  dotsEl.appendChild(d);
+  return d;
+});
+
+/* ---------- weights dot matrix (word-galaxy style, smaller) ---------- */
+function makeWeights(canvas){
+  var ctx=canvas.getContext('2d');
+  var cells=[], w=0, h=0;
+  function size(){
+    var dpr=Math.min(2,window.devicePixelRatio||1);
+    var r=canvas.getBoundingClientRect();
+    w=r.width; h=r.height;
+    canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    var cols=Math.max(10,Math.floor(w/13)), rows=4;
+    cells=[];
+    var gx=w/cols, gy=h/rows;
+    for(var ry=0;ry<rows;ry++)
+      for(var cx=0;cx<cols;cx++)
+        cells.push({x:gx*(cx+0.5), y:gy*(ry+0.5), ph:srand(ry*131+cx*17)*6.283});
+  }
+  /* env 0..1 drives how much of the matrix sparkles; slot re-rolls the lit
+     subset so sustained activity reads as fresh passes, not a frozen glow */
+  function draw(env,slot,wall){
+    ctx.clearRect(0,0,w,h);
+    for(var i=0;i<cells.length;i++){
+      var c=cells[i], inten=0;
+      if(env>0.02 && srand(slot*131+i*7)<0.10+0.14*env){
+        var tw=0.5+0.34*Math.sin(wall*0.0062+c.ph*5.1)
+                  +0.16*Math.sin(wall*0.0027+c.ph*2.3);
+        inten=env*Math.max(0.15,tw);
+      }
+      var a=Math.min(0.97,0.14+0.85*inten);
+      ctx.fillStyle='rgba(9,105,218,'+a.toFixed(3)+')';
+      ctx.beginPath();
+      ctx.arc(c.x,c.y,1.8+1.9*inten,0,6.2832);
+      ctx.fill();
+    }
+  }
+  return {size:size, draw:draw};
+}
+var WL=makeWeights(document.getElementById('weightsL'));
+var WR=makeWeights(document.getElementById('weightsR'));
+
+/* ---------- connectors from the shared input into each model box ---------- */
+var svg=document.getElementById('conn');
+var CONNS=[
+  {path:document.getElementById('pathL'), tip:document.getElementById('tipL'), box:boxL, len:0},
+  {path:document.getElementById('pathR'), tip:document.getElementById('tipR'), box:boxR, len:0}
+];
+var connOK=false;
+function layoutConn(){
+  if(window.innerWidth<760){ connOK=false; return; }
+  connOK=true;
+  var wr=diagEl.getBoundingClientRect();
+  svg.setAttribute('width',wr.width);
+  svg.setAttribute('height',wr.height);
+  svg.setAttribute('viewBox','0 0 '+wr.width+' '+wr.height);
+  var s=sharedEl.getBoundingClientRect();
+  var sx=s.left+s.width/2-wr.left, sy=s.bottom-wr.top;
+  CONNS.forEach(function(cn){
+    var b=cn.box.getBoundingClientRect();
+    var tx=b.left+b.width/2-wr.left, ty=b.top-wr.top;
+    cn.path.setAttribute('d',
+      'M'+sx.toFixed(1)+','+(sy+2).toFixed(1)+
+      ' C'+sx.toFixed(1)+','+(sy+48).toFixed(1)+
+      ' '+tx.toFixed(1)+','+(ty-54).toFixed(1)+
+      ' '+tx.toFixed(1)+','+(ty-3).toFixed(1));
+    cn.len=cn.path.getTotalLength();
+    cn.path.style.strokeDasharray=cn.len;
+  });
+}
+function renderConn(p){
+  if(!connOK) return;
+  CONNS.forEach(function(cn){
+    cn.path.style.strokeDashoffset=String(cn.len*(1-p));
+    if(p>0.02&&p<0.985){
+      var pt=cn.path.getPointAtLength(cn.len*p);
+      cn.tip.setAttribute('cx',pt.x.toFixed(1));
+      cn.tip.setAttribute('cy',pt.y.toFixed(1));
+      cn.tip.style.opacity='0.9';
+    } else {
+      cn.tip.style.opacity='0';
+    }
+  });
+}
+
+/* ---------- state helpers ---------- */
+function charsTyped(t){
+  var n=0;
+  for(var b=0;b<3;b++){
+    var arr=charTimes[b];
+    for(var i=0;i<arr.length;i++) if(arr[i]<=t) n++;
+  }
+  return n;
+}
+function recentChars(t){
+  var n=0;
+  for(var b=0;b<3;b++){
+    var arr=charTimes[b];
+    for(var i=0;i<arr.length;i++) if(arr[i]<=t&&arr[i]>t-260) n++;
+  }
+  return n;
+}
+function lastCharTime(t){
+  var last=-1e9;
+  for(var b=0;b<3;b++){
+    var arr=charTimes[b];
+    for(var i=0;i<arr.length;i++) if(arr[i]<=t&&arr[i]>last) last=arr[i];
+  }
+  return last;
+}
+function caretBlock(t){
+  if(t<CONNECT_END) return -1;
+  if(t>=LEFT_END+240) return -1;
+  for(var b=0;b<3;b++) if(t<blockEnd[b]) return b;
+  return 2;
+}
+
+/* ---------- the one render function: full page state at time t ---------- */
+function renderAt(t,wall){
+  /* connectors draw in as the shared input dispatches to both sides */
+  renderConn(easeOut(t/CONNECT_END));
+  instrL.classList.toggle('on', t>110);
+  instrR.classList.toggle('on', t>110);
+
+  /* LEFT: typewriter with jitter; weights sparkle tracks typing activity */
+  for(var b=0;b<3;b++){
+    var want;
+    if(t>=blockEnd[b]) want='F';
+    else {
+      var n=0, arr=charTimes[b];
+      for(var i=0;i<arr.length;i++) if(arr[i]<=t) n++;
+      want='P'+n;
+    }
+    if(blockShown[b]!==want){
+      blockShown[b]=want;
+      if(want==='F') btxt[b].innerHTML=blockFinalHTML[b];
+      else btxt[b].textContent=LEFT_TEXTS[b].slice(0,+want.slice(1));
+    }
+  }
+  ghostL.style.display = t<CONNECT_END ? '' : 'none';
+  var cb=caretBlock(t);
+  if(cb<0){
+    if(caret.parentNode) caret.parentNode.removeChild(caret);
+  } else {
+    var host=btxt[cb].parentNode;
+    if(caret.parentNode!==host) host.appendChild(caret);
+    var typingNow=(t-lastCharTime(t))<140;
+    caret.style.opacity=(typingNow||((wall%940)<470))?'1':'0';
+  }
+  var actL=Math.min(1,recentChars(t)/5);
+  WL.draw(actL, Math.floor(t/210), wall);
+
+  /* RIGHT: one sparkle burst, then the whole answer stamps in */
+  var envR=0;
+  if(t>=SPARK_START&&t<STAMP_T){
+    envR=Math.sin(Math.PI*(t-SPARK_START)/(STAMP_T-SPARK_START));
+  }
+  WR.draw(envR, Math.floor(t/170), wall);
+  if(t>=STAMP_T){
+    var dt=t-STAMP_T;
+    ghostR.style.display='none';
+    rjson.style.display='block';
+    ocardR.style.transform='scale('+(1+0.035*Math.exp(-dt/110)).toFixed(4)+')';
+    flashR.style.opacity=(0.55*Math.exp(-dt/150)).toFixed(3);
+    for(var r=0;r<3;r++){
+      var u=easeOut((dt-70-r*110)/380);
+      for(var k=0;k<3;k++)
+        barEls[r][k].style.width=(ROWS[r].probs[k]*36*u).toFixed(1)+'px';
+      valEls[r].style.opacity=clamp((dt-240-r*110)/260).toFixed(2);
+    }
+  } else {
+    ghostR.style.display='';
+    rjson.style.display='none';
+    ocardR.style.transform='';
+    flashR.style.opacity='0';
+    for(var r2=0;r2<3;r2++){
+      for(var k2=0;k2<3;k2++) barEls[r2][k2].style.width='0px';
+      valEls[r2].style.opacity='0';
+    }
+  }
+
+  /* counters tick up live */
+  var ch=charsTyped(t);
+  var passes=Math.min(160,Math.round(160*ch/TOTALCH));
+  var calls=0;
+  for(var b2=0;b2<3;b2++) if(t>=blockStart[b2]-60) calls++;
+  cntL.innerHTML = passes>0
+    ? 'calls: <b>'+calls+'</b> &middot; passes: <b>~'+passes+'</b> (one per output token) &middot; output tokens: <b>~'+passes+'</b>'
+    : 'calls: <b>'+calls+'</b> &middot; passes: <b>0</b> &middot; output tokens: <b>0</b>';
+  var rCalls=t>=SPARK_START?1:0, rPasses=t>=STAMP_T?1:0;
+  cntR.innerHTML = rPasses>0
+    ? 'calls: <b>1</b> &middot; passes: <b>1</b> (fan-out) &middot; output tokens: <b>0</b> (typed scores)'
+    : 'calls: <b>'+rCalls+'</b> &middot; passes: <b>0</b> &middot; output tokens: <b>0</b>';
+
+  /* shared payoff caption */
+  var cp=easeOut((t-CAPTION_T)/420);
+  capEl.style.opacity=cp.toFixed(2);
+  capEl.style.transform='translateY('+(6*(1-cp)).toFixed(1)+'px)';
+
+  /* transport state */
+  var cur=-1;
+  for(var d=0;d<CHECKPOINTS.length;d++) if(t>=CHECKPOINTS[d]-1) cur=d;
+  for(var d2=0;d2<dotEls.length;d2++) dotEls[d2].classList.toggle('cur', d2===cur);
+  startBtn.disabled = t<=0;
+  stepBtn.disabled = t>=END;
+}
+
+/* ---------- transport engine ---------- */
+var master=0, playing=false, stopAt=END;
+
+function updatePlay(){
+  playBtn.classList.toggle('playing', playing);
+  playBtn.setAttribute('aria-label', master>=END?'Replay':(playing?'Pause':'Play'));
+}
+
+playBtn.addEventListener('click', function(){
+  if(reduced){
+    master = master>=END ? 0 : END;
+    renderAt(master,0); updatePlay();
+    return;
+  }
+  if(master>=END){ master=0; playing=true; stopAt=END; }
+  else { playing=!playing; if(playing) stopAt=END; }
+  updatePlay();
+});
+
+stepBtn.addEventListener('click', function(){
+  var target=END;
+  for(var i=0;i<CHECKPOINTS.length;i++){
+    if(CHECKPOINTS[i]>master+1){ target=CHECKPOINTS[i]; break; }
+  }
+  if(reduced){ master=target; renderAt(master,0); updatePlay(); return; }
+  stopAt=target; playing=true; updatePlay();
+});
+
+startBtn.addEventListener('click', function(){
+  master=0; playing=false; stopAt=END; updatePlay();
+  if(reduced) renderAt(0,0);
+});
+
+/* ---------- boot ---------- */
+function relayout(){
+  WL.size(); WR.size();
+  layoutConn();
+  renderAt(master, 0);
+}
+window.addEventListener('resize', relayout);
+relayout();
+
+if(reduced){
+  master=END;
+  renderAt(master,0);
+  updatePlay();
+} else {
+  var lastWall=performance.now();
+  (function frame(wall){
+    requestAnimationFrame(frame);
+    var dt=Math.min(50, wall-lastWall);
+    lastWall=wall;
+    if(playing){
+      master+=dt;
+      if(master>=stopAt){ master=stopAt; playing=false; updatePlay(); }
+      if(master>=END){ master=END; playing=false; updatePlay(); }
+    }
+    renderAt(master,wall);
+  })(lastWall);
+}
+
+})();
+</script>
+</body>
+</html>
