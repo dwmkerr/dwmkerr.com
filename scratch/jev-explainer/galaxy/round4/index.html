@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Galaxy round 4: three takes on x01</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#141414;font-family:Arial,Helvetica,sans-serif;line-height:1.45}
+.page{max-width:1480px;margin:auto;padding:40px 30px 70px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;margin:0 0 12px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:78ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:1fr;gap:28px}
+.card{border:1px solid #d8d8d8;display:flex;flex-direction:column;background:#fff}
+.frame{position:relative;width:100%;aspect-ratio:16/9;background:#f6f6f6;overflow:hidden}
+.frame iframe{position:absolute;top:0;left:0;width:134%;height:134%;border:0;transform:scale(.75);transform-origin:top left}
+.meta{padding:10px 14px;display:flex;align-items:baseline;gap:10px;border-top:1px solid #eee}
+.meta .n{font-weight:700;font-size:15px}
+.meta .d{font-size:13.5px;color:#555;flex:1}
+.meta a{font-size:13px;color:#075bde;white-space:nowrap}
+@media(max-width:720px){.page{padding:26px 18px 50px}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Galaxy round 4: three takes on x01</h1>
+<p class="lede">Base: round-3 winner x01 (core galaxy). Every tile applies all four notes: spherical galaxy densest behind the centre of the diagram; hover replays a step in the exact live style; the causal chain (word, random weights fire, weights reach into the galaxy, the lit words interconnect and tie back to the origin word, attention arrows unchanged); and a scrubber beneath the diagram (Previous, one dot per step, Next; dots jump to any step). The three tiles differ in craft: open full-screen for a fair look, hover does not reach into the scaled iframes well.</p>
+<div class="grid">
+<div class="card"><div class="frame"><iframe src="y01/index.html" loading="lazy" title="y01"></iframe></div><div class="meta"><span class="n">y01</span><span class="d">Faithful heir: closest to x01's look; 200ms phase stagger, restrained lines, clean scrubber swap for the Step button.</span><a href="y01/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="y02/index.html" loading="lazy" title="y02"></iframe></div><div class="meta"><span class="n">y02</span><span class="d">Causal theatre: ~360ms phases, weights pulse and visibly spawn their lines, the lit subgraph breathes, tie-backs travel home; tooltips on scrubber dots.</span><a href="y02/index.html" target="_blank">open</a></div></div>
+<div class="card"><div class="frame"><iframe src="y03/index.html" loading="lazy" title="y03"></iframe></div><div class="meta"><span class="n">y03</span><span class="d">Deep sphere: gaussian ball centred behind the model box, lines dive into it at different depths; very faint by design; per-step snapshots give instant scrubbing.</span><a href="y03/index.html" target="_blank">open</a></div></div>
+</div>
+</div>
+</body>
+</html>
