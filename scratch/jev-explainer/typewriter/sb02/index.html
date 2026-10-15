@@ -97,12 +97,18 @@
   #rjson{display:none}
   #rjson .jline{color:var(--muted)}
   .jrow{white-space:pre;word-break:normal}
-  /* inline data bar: absolutely positioned behind the probability number so
-     the line never reflows as the bar grows */
-  .pwrap{position:relative;z-index:0;display:inline-block}
+  /* probability as a proportion box: the faint outline spans exactly the four
+     digit characters and stands for 100%; the fill behind the digits spans p
+     of it, so the equal-width boxes align and read as comparable proportions.
+     Negative margin offsets border + padding so the digits never shift */
+  .pwrap{
+    position:relative;z-index:0;display:inline-block;line-height:1.3;
+    padding:0 1px;margin:0 -2px;
+    border:1px solid rgba(26,127,55,.35);border-radius:4px;
+  }
   .pbar{
-    position:absolute;left:-3px;top:1px;bottom:2px;width:0;z-index:-1;
-    background:rgba(26,127,55,.14);border-radius:4px;pointer-events:none;
+    position:absolute;left:0;top:0;bottom:0;width:0;z-index:-1;
+    background:rgba(26,127,55,.14);border-radius:3px;pointer-events:none;
   }
 
   .counter{
@@ -239,11 +245,11 @@
     <button id="startBtn" class="tbtn" type="button" aria-label="Back to start" disabled>
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.5h2v11H3z"/><path d="M13 2.5v11L6.2 8z"/></svg>
     </button>
-    <div id="dots"></div>
     <button id="playBtn" class="tbtn" type="button" aria-label="Play">
       <svg class="ic-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 2.8l8.4 5.2L5 13.2z"/></svg>
       <svg class="ic-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 3h2.8v10H4z"/><path d="M9.2 3H12v10H9.2z"/></svg>
     </button>
+    <div id="dots"></div>
     <button id="stepBtn" class="tbtn" type="button" aria-label="Step forward">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3l5 5-5 5"/></svg>
     </button>
@@ -323,10 +329,6 @@ var ROWS=[
   {pre:'  "txn_2": {"choice": ', v:'"safe"', mid:', "p": ', pstr:'0.93', post:'},', p:0.93},
   {pre:'  "txn_3": {"choice": ', v:'"safe"', mid:', "p": ', pstr:'0.88', post:'}',  p:0.88}
 ];
-/* inline bar length at probability 1.0; every probability is the same
-   character width (0.YX) so the bars share a left edge and read as a chart */
-var BAR_FULL=64;
-
 /* ---------- DOM ---------- */
 var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var ghostL=document.getElementById('ghostL'), ghostR=document.getElementById('ghostR');
@@ -505,7 +507,7 @@ function renderAt(t,wall){
     flashR.style.opacity=(0.55*Math.exp(-dt/150)).toFixed(3);
     for(var r=0;r<3;r++){
       var u=easeOut((dt-70-r*110)/380);
-      barEls[r].style.width=(ROWS[r].p*BAR_FULL*u).toFixed(1)+'px';
+      barEls[r].style.width=(ROWS[r].p*100*u).toFixed(1)+'%';
     }
   } else {
     ghostR.style.display='';
@@ -513,7 +515,7 @@ function renderAt(t,wall){
     ocardR.style.transform='';
     flashR.style.opacity='0';
     for(var r2=0;r2<3;r2++){
-      barEls[r2].style.width='0px';
+      barEls[r2].style.width='0%';
     }
   }
 
