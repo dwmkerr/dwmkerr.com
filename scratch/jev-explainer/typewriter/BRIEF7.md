@@ -92,6 +92,22 @@ Right input block (typed request, mono JSON):
 
 Connector lines from a shared card are no longer needed (remove them and any dispatch phase tied to them). Everything else stays: model boxes, typewriter vs stamp, counters, near-miss caption, transport bar, accuracy rules. Keep the QuickCoin Ltd / Quick Coin Limited near-miss visible in BOTH inputs.
 
+## Amendment, 15 Oct (round 7c): same data, two packagings
+
+Applies to sb02 (chosen base). Goal: make it unmistakable that the two inputs are the SAME DATA, differently structured. Four devices, combined:
+
+1. **Ink vs scaffold.** The shared data substrings are rendered VERBATIM IDENTICAL on both sides and in full ink. Everything else is faint (`--muted` or lighter): on the left the prose glue ("Today's scam patterns:", "Flagged payees:", list numbers), on the right the JSON scaffolding (braces, quotes, keys, commas). The reader pairs the dark text across columns by eye.
+
+2. **Strict row pairing.** Both input cards become the same logical rows at the same y positions: state / flagged payees / question-criteria / txn 1 / txn 2 / txn 3. Same line heights. A row may wrap to two visual lines, but its twin must occupy the same vertical band (fix row heights to the taller twin).
+
+3. **Row-top alignment tweak (Dave).** The LEFT card starts with one blank line, so the right side's faint opening scaffold line (`{` + `"state": {`) pairs with whitespace on the left, and every subsequent row lines up exactly.
+
+4. **Hover twin-highlight.** Pointer-fine only: hovering a row on either side tints BOTH twins softly (paper-blue, e.g. rgba(9,105,218,.07)) and dims the other rows slightly; mouse out restores. No layout shift.
+
+5. **The unpaired row.** The left's "Reply ONLY with JSON: {...}" line has no counterpart on the right: its right-hand slot holds a faint ghost note `(not needed: output is typed)`. On hover of that left row, the ghost note is what highlights. This is the teaching beat: the one row with no twin IS the difference.
+
+Keep ellipses everywhere detail would add noise. Keep the QuickCoin Ltd / Quick Coin Limited near-miss in green on both sides (green beats faint: the near-miss stays green even inside scaffolding). Everything else of sb02 unchanged (typewriter, stamp, sparkle, counters, caption, transport, reduced motion, stacking).
+
 ## Verification
 
 No browser tools or MCP servers. `node --check` the extracted JS. Orchestrator screenshots afterwards. Report file path + 2-line description.

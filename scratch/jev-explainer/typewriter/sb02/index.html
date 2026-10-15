@@ -46,10 +46,19 @@
   }
   #inL .ilbl{color:#5f5844}
   #inR .ilbl{color:var(--blue)}
-  .inputcard pre{
-    font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink);
-    white-space:pre-wrap;word-break:break-word;
+  .irows{font-family:var(--mono);font-size:9.5px;line-height:1.6;color:var(--ink)}
+  /* negative margin + equal padding keeps text position fixed, so the hover
+     tint never shifts layout */
+  .irow{
+    white-space:pre-wrap;word-break:break-word;border-radius:4px;
+    margin:0 -5px;padding:0 5px;
+    transition:background .12s ease,opacity .12s ease;
   }
+  .g{color:#bab5a9}
+  .gn{color:#c4bfb3;font-style:italic}
+  .nm{color:var(--accent);font-weight:650}
+  .irow.hl{background:rgba(9,105,218,.07)}
+  #diagram.rowdim .irow:not(.hl){opacity:.55}
 
   .modelbox{padding:11px 15px 12px}
   .modelbox .title{
@@ -162,32 +171,31 @@
     <div id="cols">
       <section class="inputcard card" id="inL">
         <div class="ilbl">INPUT &middot; PROSE PROMPT</div>
-<pre>Today's scam patterns: "safe account" calls; private car
-sales demanding same-day payment. Flagged payees:
-QuickCoin Ltd, J. Marku.
-
-Rank each transaction as safe, low or high risk.
-Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}
-
-1. &pound;14,900 to "Quick Coin Limited", new payee, 23:40,
-   "private car sale"
-2. &pound;42 to "Tesco", regular payee, "weekly shop"
-3. &pound;880 refund from "GymFlex", known payee</pre>
+        <div class="irows" id="rowsL">
+          <div class="irow" data-r="0" aria-hidden="true">&nbsp;</div>
+          <div class="irow hv" data-r="1"><span class="g">Today's scam patterns: </span>safe account calls<span class="g">; </span>private car sales...</div>
+          <div class="irow hv" data-r="2"><span class="g">Flagged payees: </span><span class="nm">QuickCoin Ltd</span><span class="g">, </span>J. Marku<span class="g">.</span></div>
+          <div class="irow hv" data-r="3"><span class="g">Rank each transaction as </span>safe<span class="g">, </span>low<span class="g"> or </span>high<span class="g"> risk.</span></div>
+          <div class="irow hv" data-r="4"><span class="g">Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}</span></div>
+          <div class="irow hv" data-r="5"><span class="g">1. </span>&pound;14,900<span class="g"> to "</span><span class="nm">Quick Coin Limited</span><span class="g">", </span>new payee<span class="g">, </span>23:40<span class="g">, "</span>private car sale<span class="g">"</span></div>
+          <div class="irow hv" data-r="6"><span class="g">2. </span>&pound;42<span class="g"> to "</span>Tesco<span class="g">", </span>regular payee<span class="g">, "</span>weekly shop<span class="g">"</span></div>
+          <div class="irow hv" data-r="7"><span class="g">3. </span>&pound;880 refund<span class="g"> from "</span>GymFlex<span class="g">", </span>known payee</div>
+          <div class="irow" data-r="8" aria-hidden="true">&nbsp;</div>
+        </div>
       </section>
       <section class="inputcard card" id="inR">
         <div class="ilbl">INPUT &middot; TYPED REQUEST</div>
-<pre>{
-  "state": {
-    "scam_patterns": ["safe account calls", "private car sales..."],
-    "flagged_payees": ["QuickCoin Ltd", "J. Marku"]
-  },
-  "questions": {
-    "txn_1": { "type": "choice", "criteria": ["safe","low","high"],
-               "instructions": "&pound;14,900 to 'Quick Coin Limited', new payee, 23:40..." },
-    "txn_2": { ..., "instructions": "&pound;42 to 'Tesco', regular payee..." },
-    "txn_3": { ..., "instructions": "&pound;880 refund from 'GymFlex'..." }
-  }
-}</pre>
+        <div class="irows" id="rowsR">
+          <div class="irow" data-r="0"><span class="g">{ "state": {</span></div>
+          <div class="irow hv" data-r="1"><span class="g">    "scam_patterns": ["</span>safe account calls<span class="g">", "</span>private car sales...<span class="g">"],</span></div>
+          <div class="irow hv" data-r="2"><span class="g">    "flagged_payees": ["</span><span class="nm">QuickCoin Ltd</span><span class="g">", "</span>J. Marku<span class="g">"] },</span></div>
+          <div class="irow hv" data-r="3"><span class="g">  "questions": { "type": "choice", "criteria": ["</span>safe<span class="g">","</span>low<span class="g">","</span>high<span class="g">"],</span></div>
+          <div class="irow hv" data-r="4"><span class="gn">    (not needed: output is typed)</span></div>
+          <div class="irow hv" data-r="5"><span class="g">    "txn_1": { "instructions": "</span>&pound;14,900<span class="g"> to '</span><span class="nm">Quick Coin Limited</span><span class="g">', </span>new payee<span class="g">, </span>23:40<span class="g">, '</span>private car sale<span class="g">'" },</span></div>
+          <div class="irow hv" data-r="6"><span class="g">    "txn_2": { "instructions": "</span>&pound;42<span class="g"> to '</span>Tesco<span class="g">', </span>regular payee<span class="g">, '</span>weekly shop<span class="g">'" },</span></div>
+          <div class="irow hv" data-r="7"><span class="g">    "txn_3": { "instructions": "</span>&pound;880 refund<span class="g"> from '</span>GymFlex<span class="g">', </span>known payee<span class="g">" }</span></div>
+          <div class="irow" data-r="8"><span class="g">} }</span></div>
+        </div>
       </section>
 
       <section class="modelbox card" id="boxL">
@@ -550,8 +558,47 @@ startBtn.addEventListener('click', function(){
   if(reduced) renderAt(0,0);
 });
 
+/* ---------- paired input rows ---------- */
+var rowsL=document.getElementById('rowsL'), rowsR=document.getElementById('rowsR');
+var narrowMQ=window.matchMedia('(max-width:759px)');
+
+/* fix each row pair's height to the taller twin so the two cards share
+   vertical bands; skipped when the columns are stacked */
+function pairRows(){
+  var L=rowsL.children, R=rowsR.children, i, h;
+  for(i=0;i<L.length;i++){ L[i].style.minHeight=''; R[i].style.minHeight=''; }
+  if(narrowMQ.matches) return;
+  for(i=0;i<L.length;i++){
+    h=Math.max(L[i].getBoundingClientRect().height, R[i].getBoundingClientRect().height);
+    L[i].style.minHeight=h.toFixed(2)+'px';
+    R[i].style.minHeight=h.toFixed(2)+'px';
+  }
+}
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(pairRows);
+
+(function hoverTwins(){
+  if(!window.matchMedia('(pointer: fine)').matches) return;
+  var dia=document.getElementById('diagram');
+  function twins(r){
+    return [rowsL.querySelector('[data-r="'+r+'"]'), rowsR.querySelector('[data-r="'+r+'"]')];
+  }
+  var rows=document.querySelectorAll('.irow.hv');
+  Array.prototype.forEach.call(rows, function(el){
+    var r=el.getAttribute('data-r');
+    el.addEventListener('mouseenter', function(){
+      twins(r).forEach(function(t){ if(t) t.classList.add('hl'); });
+      dia.classList.add('rowdim');
+    });
+    el.addEventListener('mouseleave', function(){
+      twins(r).forEach(function(t){ if(t) t.classList.remove('hl'); });
+      dia.classList.remove('rowdim');
+    });
+  });
+})();
+
 /* ---------- boot ---------- */
 function relayout(){
+  pairRows();
   WL.size(); WR.size();
   renderAt(master, 0);
 }
