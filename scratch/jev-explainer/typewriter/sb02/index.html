@@ -59,6 +59,11 @@
   .nm{color:var(--accent);font-weight:650}
   .irow.hl{background:rgba(9,105,218,.07)}
   #diagram.rowdim .irow:not(.hl){opacity:.55}
+  /* at full two-column width every row fits one line, so the paired rows
+     share a uniform height; narrower layouts fall back to wrapping */
+  @media (min-width:960px){
+    .irow{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+  }
 
   .modelbox{padding:11px 15px 12px}
   .modelbox .title{
@@ -90,14 +95,16 @@
 
   #rjson{display:none}
   #rjson .jline{color:var(--muted)}
-  .jrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .jrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
   .jcode{white-space:pre;word-break:normal}
-  .probs{display:flex;align-items:center;gap:6px;flex:none}
-  .pstack{display:flex;flex-direction:column;gap:2px}
-  .pb{width:36px;height:3px;background:#efece4;border-radius:2px;overflow:hidden}
-  .pb i{display:block;height:100%;width:0;background:rgba(9,105,218,.5);border-radius:2px}
-  .pb.pick i{background:var(--accent)}
-  .pv{font-size:9.5px;color:var(--accent);min-width:26px;opacity:0}
+  /* inline data bar: absolutely positioned behind the verdict text so the
+     line never reflows as the bar grows */
+  .vwrap{position:relative;z-index:0;display:inline-block}
+  .vbar{
+    position:absolute;left:-3px;top:1px;bottom:2px;width:0;z-index:-1;
+    background:rgba(26,127,55,.14);border-radius:4px;pointer-events:none;
+  }
+  .pv{font-size:9.5px;color:var(--muted);flex:none;opacity:0}
 
   .counter{
     font-family:var(--mono);font-size:10.5px;color:var(--muted);
@@ -177,7 +184,7 @@
           <div class="irow hv" data-r="2"><span class="g">Flagged payees: </span><span class="nm">QuickCoin Ltd</span><span class="g">, </span>J. Marku<span class="g">.</span></div>
           <div class="irow hv" data-r="3"><span class="g">Rank each transaction as </span>safe<span class="g">, </span>low<span class="g"> or </span>high<span class="g"> risk.</span></div>
           <div class="irow hv" data-r="4"><span class="g">Reply ONLY with JSON: {"txn_1": {"choice": ...}, ...}</span></div>
-          <div class="irow hv" data-r="5"><span class="g">1. </span>&pound;14,900<span class="g"> to "</span><span class="nm">Quick Coin Limited</span><span class="g">", </span>new payee<span class="g">, </span>23:40<span class="g">, "</span>private car sale<span class="g">"</span></div>
+          <div class="irow hv" data-r="5"><span class="g">1. </span>&pound;14,900<span class="g"> to "</span><span class="nm">Quick Coin Limited</span><span class="g">", </span>new payee<span class="g">, </span>23:40<span class="g">...</span></div>
           <div class="irow hv" data-r="6"><span class="g">2. </span>&pound;42<span class="g"> to "</span>Tesco<span class="g">", </span>regular payee<span class="g">, "</span>weekly shop<span class="g">"</span></div>
           <div class="irow hv" data-r="7"><span class="g">3. </span>&pound;880 refund<span class="g"> from "</span>GymFlex<span class="g">", </span>known payee</div>
           <div class="irow" data-r="8" aria-hidden="true">&nbsp;</div>
@@ -191,9 +198,9 @@
           <div class="irow hv" data-r="2"><span class="g">    "flagged_payees": ["</span><span class="nm">QuickCoin Ltd</span><span class="g">", "</span>J. Marku<span class="g">"] },</span></div>
           <div class="irow hv" data-r="3"><span class="g">  "questions": { "type": "choice", "criteria": ["</span>safe<span class="g">","</span>low<span class="g">","</span>high<span class="g">"],</span></div>
           <div class="irow hv" data-r="4"><span class="gn">    (not needed: output is typed)</span></div>
-          <div class="irow hv" data-r="5"><span class="g">    "txn_1": { "instructions": "</span>&pound;14,900<span class="g"> to '</span><span class="nm">Quick Coin Limited</span><span class="g">', </span>new payee<span class="g">, </span>23:40<span class="g">, '</span>private car sale<span class="g">'" },</span></div>
-          <div class="irow hv" data-r="6"><span class="g">    "txn_2": { "instructions": "</span>&pound;42<span class="g"> to '</span>Tesco<span class="g">', </span>regular payee<span class="g">, '</span>weekly shop<span class="g">'" },</span></div>
-          <div class="irow hv" data-r="7"><span class="g">    "txn_3": { "instructions": "</span>&pound;880 refund<span class="g"> from '</span>GymFlex<span class="g">', </span>known payee<span class="g">" }</span></div>
+          <div class="irow hv" data-r="5"><span class="g">    "txn_1": { "instructions": "</span>&pound;14,900<span class="g"> to '</span><span class="nm">Quick Coin Limited</span><span class="g">'..." },</span></div>
+          <div class="irow hv" data-r="6"><span class="g">    "txn_2": { "instructions": "</span>&pound;42<span class="g"> to '</span>Tesco<span class="g">', </span>regular payee<span class="g">..." },</span></div>
+          <div class="irow hv" data-r="7"><span class="g">    "txn_3": { "instructions": "</span>&pound;880 refund<span class="g">, '</span>GymFlex<span class="g">', </span>known payee<span class="g">" }</span></div>
           <div class="irow" data-r="8"><span class="g">} }</span></div>
         </div>
       </section>
@@ -221,8 +228,8 @@
         <div id="rjson"></div>
       </section>
 
-      <div class="counter" id="cntL">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
-      <div class="counter" id="cntR">calls: 0 &middot; passes: 0 &middot; output tokens: 0</div>
+      <div class="counter" id="cntL">passes: 0 &middot; output tokens: 0</div>
+      <div class="counter" id="cntR">passes: 0 &middot; output tokens: 0</div>
     </div>
 
     <p id="cap">Both catch <code>Quick Coin Limited</code>: a fuzzy match to yesterday's flagged <code>QuickCoin Ltd</code>. <span class="ok">The difference is not the judgement, it is how it is delivered.</span></p>
@@ -294,11 +301,13 @@ var CHECKPOINTS=[blockEnd[0]+150, blockEnd[1]+150, blockEnd[2]+150, END];
 var CHECKNAMES=['Call 1 answered, decision model already done','Call 2 answered','Call 3 answered','Finished'];
 
 var ROWS=[
-  {code:'  "txn_1": {"choice": "high"},', v:'high', probs:[0.06,0.14,0.80], pick:2, val:'0.80'},
-  {code:'  "txn_2": {"choice": "safe"},', v:'safe', probs:[0.93,0.05,0.02], pick:0, val:'0.93'},
-  {code:'  "txn_3": {"choice": "safe"}',  v:'safe', probs:[0.88,0.09,0.03], pick:0, val:'0.88'}
+  {code:'  "txn_1": {"choice": "high"},', v:'high', p:0.80},
+  {code:'  "txn_2": {"choice": "safe"},', v:'safe', p:0.93},
+  {code:'  "txn_3": {"choice": "safe"}',  v:'safe', p:0.88}
 ];
-var PLABELS=['safe','low','high'];
+/* inline bar length at probability 1.0; keeps the longest bar well short
+   of the trailing probability number */
+var BAR_FULL=110;
 
 /* ---------- DOM ---------- */
 var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -321,7 +330,7 @@ var blockShown=['','',''];
 var caret=document.createElement('span');
 caret.id='caret';
 
-/* right output rows built once; bars animated by width */
+/* right output rows built once; the bar behind each verdict animated by width */
 var barEls=[], valEls=[];
 (function buildRight(){
   var head=document.createElement('div');
@@ -330,26 +339,20 @@ var barEls=[], valEls=[];
   ROWS.forEach(function(r){
     var row=document.createElement('div'); row.className='jrow';
     var code=document.createElement('span'); code.className='jcode';
-    code.innerHTML=r.code.replace('"'+r.v+'"','<span class="v">"'+r.v+'"</span>');
-    var probs=document.createElement('span'); probs.className='probs';
-    var al=r.probs.map(function(p,i){ return PLABELS[i]+' '+p.toFixed(2); }).join(', ');
-    probs.setAttribute('aria-label','probabilities: '+al);
-    var stack=document.createElement('span'); stack.className='pstack';
-    var bars=[];
-    r.probs.forEach(function(p,i){
-      var pb=document.createElement('span');
-      pb.className='pb'+(i===r.pick?' pick':'');
-      pb.title=PLABELS[i]+' '+p.toFixed(2);
-      var fill=document.createElement('i');
-      pb.appendChild(fill); stack.appendChild(pb);
-      bars.push(fill);
-    });
+    var q='"'+r.v+'"', at=r.code.indexOf(q);
+    code.appendChild(document.createTextNode(r.code.slice(0,at)));
+    var vw=document.createElement('span'); vw.className='vwrap';
+    vw.title='probability '+r.p.toFixed(2);
+    var bar=document.createElement('i'); bar.className='vbar';
+    var vt=document.createElement('span'); vt.className='v'; vt.textContent=q;
+    vw.appendChild(bar); vw.appendChild(vt);
+    code.appendChild(vw);
+    code.appendChild(document.createTextNode(r.code.slice(at+q.length)));
     var pv=document.createElement('span'); pv.className='pv';
-    pv.textContent=r.v+' '+r.val;
-    probs.appendChild(stack); probs.appendChild(pv);
-    row.appendChild(code); row.appendChild(probs);
+    pv.textContent=r.p.toFixed(2);
+    row.appendChild(code); row.appendChild(pv);
     rjson.appendChild(row);
-    barEls.push(bars); valEls.push(pv);
+    barEls.push(bar); valEls.push(pv);
   });
   var tail=document.createElement('div');
   tail.className='jline'; tail.textContent='}}';
@@ -484,8 +487,7 @@ function renderAt(t,wall){
     flashR.style.opacity=(0.55*Math.exp(-dt/150)).toFixed(3);
     for(var r=0;r<3;r++){
       var u=easeOut((dt-70-r*110)/380);
-      for(var k=0;k<3;k++)
-        barEls[r][k].style.width=(ROWS[r].probs[k]*36*u).toFixed(1)+'px';
+      barEls[r].style.width=(ROWS[r].p*BAR_FULL*u).toFixed(1)+'px';
       valEls[r].style.opacity=clamp((dt-240-r*110)/260).toFixed(2);
     }
   } else {
@@ -494,7 +496,7 @@ function renderAt(t,wall){
     ocardR.style.transform='';
     flashR.style.opacity='0';
     for(var r2=0;r2<3;r2++){
-      for(var k2=0;k2<3;k2++) barEls[r2][k2].style.width='0px';
+      barEls[r2].style.width='0px';
       valEls[r2].style.opacity='0';
     }
   }
@@ -502,15 +504,12 @@ function renderAt(t,wall){
   /* counters tick up live */
   var ch=charsTyped(t);
   var passes=Math.min(160,Math.round(160*ch/TOTALCH));
-  var calls=0;
-  for(var b2=0;b2<3;b2++) if(t>=blockStart[b2]-60) calls++;
   cntL.innerHTML = passes>0
-    ? 'calls: <b>'+calls+'</b> &middot; passes: <b>~'+passes+'</b> (one per output token) &middot; output tokens: <b>~'+passes+'</b>'
-    : 'calls: <b>'+calls+'</b> &middot; passes: <b>0</b> &middot; output tokens: <b>0</b>';
-  var rCalls=t>=SPARK_START?1:0, rPasses=t>=STAMP_T?1:0;
-  cntR.innerHTML = rPasses>0
-    ? 'calls: <b>1</b> &middot; passes: <b>1</b> (fan-out) &middot; output tokens: <b>0</b> (typed scores)'
-    : 'calls: <b>'+rCalls+'</b> &middot; passes: <b>0</b> &middot; output tokens: <b>0</b>';
+    ? 'passes: <b>~'+passes+'</b> &middot; output tokens: <b>~'+passes+'</b>'
+    : 'passes: <b>0</b> &middot; output tokens: <b>0</b>';
+  cntR.innerHTML = t>=STAMP_T
+    ? 'passes: <b>1</b> &middot; output tokens: <b>0</b> (scores, not text)'
+    : 'passes: <b>0</b> &middot; output tokens: <b>0</b>';
 
   /* shared payoff caption */
   var cp=easeOut((t-CAPTION_T)/420);
