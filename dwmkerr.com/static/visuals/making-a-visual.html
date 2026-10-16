@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Making a visual</title>
+<style>
+:root{--bg:#faf9f6;--ink:#24292f;--muted:#6e7681;--faint:#d8d5cd;--accent:#1a7f37;--blue:#0969da}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;line-height:1.55}
+.page{max-width:1060px;margin:auto;padding:48px 24px 80px}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1px;margin:0 0 10px;font-weight:700}
+.lede{font-size:17px;color:#444;max-width:72ch;margin:0 0 8px}
+.totals{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px;color:var(--muted);margin:0 0 40px}
+.totals b{color:var(--ink)}
+.step{margin:0 0 46px}
+.step h2{font-size:20px;margin:0 0 2px;letter-spacing:-.3px}
+.step h2 .n{color:var(--muted);font-weight:400;margin-right:8px}
+.badges{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.badges b{color:var(--blue);font-weight:600}
+.step p{font-size:15px;color:#444;max-width:74ch;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:10px}
+.grid.big{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.tile{position:relative;border:1px solid var(--faint);border-radius:6px;overflow:hidden;background:#fff}
+.tile img{display:block;width:100%;height:auto}
+.tile .tag{position:absolute;left:0;bottom:0;right:0;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:11px;color:var(--muted);background:rgba(250,249,246,.92);padding:3px 7px;border-top:1px solid var(--faint)}
+.tile.winner{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tile.winner .tag{color:var(--accent);font-weight:600}
+.tile.winner .tag::after{content:" · picked";font-weight:400}
+.foot{border-top:1px solid var(--faint);margin-top:14px;padding-top:22px;font-size:15px;color:#444;max-width:74ch}
+.foot a{color:var(--blue)}
+@media(max-width:620px){.page{padding:30px 16px 60px}.grid{grid-template-columns:repeat(2,1fr)}.grid.big{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Making a visual</h1>
+<p class="lede">Every iteration behind the two interactive visuals in <a href="/understanding-jev-decision-models">Understanding Jev and System&nbsp;1 Models</a>, in order. Each step is a round of feedback: I describe what is wrong or what to try next, AI builds the candidates, I pick one and give the next set of notes.</p>
+<p class="totals"><b>37</b> builds · <b>~13</b> feedback turns · <b>2</b> finished visuals · a couple of accumulated hours of concentration</p>
+
+<div class="step">
+<h2><span class="n">1</span>Ten takes on a galaxy</h2>
+<p class="badges"><b>10 iterations</b> · 1 feedback turn (a voice note)</p>
+<p>The starting brief, spoken not typed: a sentence containing the ambiguous word "free", green attention arrows pointing only backwards, a galaxy of faint words behind everything that lights up by meaning, a model box filling with context, and the continuation generated below. Ten parallel interpretations.</p>
+<div class="grid">
+<div class="tile"><img src="making-a-visual/s1-v01-canvas-paper.jpg" alt="v01 canvas paper" loading="lazy"><span class="tag">v01 canvas paper</span></div>
+<div class="tile"><img src="making-a-visual/s1-v02-threejs-galaxy.jpg" alt="v02 three.js galaxy" loading="lazy"><span class="tag">v02 three.js galaxy</span></div>
+<div class="tile"><img src="making-a-visual/s1-v03-svg-minimal.jpg" alt="v03 svg minimal" loading="lazy"><span class="tag">v03 svg minimal</span></div>
+<div class="tile"><img src="making-a-visual/s1-v04-dark-terminal.jpg" alt="v04 dark terminal" loading="lazy"><span class="tag">v04 dark terminal</span></div>
+<div class="tile"><img src="making-a-visual/s1-v05-ft-editorial.jpg" alt="v05 editorial" loading="lazy"><span class="tag">v05 editorial</span></div>
+<div class="tile winner"><img src="making-a-visual/s1-v06-parallax-depth.jpg" alt="v06 parallax depth" loading="lazy"><span class="tag">v06 parallax depth</span></div>
+<div class="tile"><img src="making-a-visual/s1-v07-light-webgl.jpg" alt="v07 light webgl" loading="lazy"><span class="tag">v07 light webgl</span></div>
+<div class="tile"><img src="making-a-visual/s1-v08-constellation.jpg" alt="v08 constellation" loading="lazy"><span class="tag">v08 constellation</span></div>
+<div class="tile"><img src="making-a-visual/s1-v09-dense-field.jpg" alt="v09 dense field" loading="lazy"><span class="tag">v09 dense field</span></div>
+<div class="tile"><img src="making-a-visual/s1-v10-step-player.jpg" alt="v10 step player" loading="lazy"><span class="tag">v10 step player</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">2</span>The spin</h2>
+<p class="badges"><b>10 iterations</b> · 1 feedback turn</p>
+<p>Notes on the winner: box the input words, pull the galaxy in close and dense, and when a word is processed spin the galaxy so its related words swing above the sentence. Add a blue weights matrix inside the model box and a wrapping context row. Ten more takes, now mostly WebGL.</p>
+<div class="grid">
+<div class="tile"><img src="making-a-visual/s2-w01-canvas-heir.jpg" alt="w01 canvas heir" loading="lazy"><span class="tag">w01 canvas heir</span></div>
+<div class="tile"><img src="making-a-visual/s2-w02-threejs-ring.jpg" alt="w02 ring" loading="lazy"><span class="tag">w02 ring</span></div>
+<div class="tile"><img src="making-a-visual/s2-w03-sphere-swing.jpg" alt="w03 sphere swing" loading="lazy"><span class="tag">w03 sphere swing</span></div>
+<div class="tile"><img src="making-a-visual/s2-w04-orbit-lanes.jpg" alt="w04 orbit lanes" loading="lazy"><span class="tag">w04 orbit lanes</span></div>
+<div class="tile"><img src="making-a-visual/s2-w05-threejs-cloud.jpg" alt="w05 cloud" loading="lazy"><span class="tag">w05 cloud</span></div>
+<div class="tile"><img src="making-a-visual/s2-w06-cylinder-drum.jpg" alt="w06 cylinder drum" loading="lazy"><span class="tag">w06 cylinder drum</span></div>
+<div class="tile"><img src="making-a-visual/s2-w07-vortex-pull.jpg" alt="w07 vortex pull" loading="lazy"><span class="tag">w07 vortex pull</span></div>
+<div class="tile"><img src="making-a-visual/s2-w08-weights-hero.jpg" alt="w08 weights hero" loading="lazy"><span class="tag">w08 weights hero</span></div>
+<div class="tile"><img src="making-a-visual/s2-w09-hover-hero.jpg" alt="w09 hover hero" loading="lazy"><span class="tag">w09 hover hero</span></div>
+<div class="tile winner"><img src="making-a-visual/s2-w10-threejs-max.jpg" alt="w10 three.js max" loading="lazy"><span class="tag">w10 three.js max</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">3</span>Three experiments on the winner</h2>
+<p class="badges"><b>3 iterations</b> · 1 feedback turn, plus a conceptual discussion</p>
+<p>One change each: a galactic core dense behind the diagram, the active words flying in front of the model box, and the thesis build (the blue weights never move, only light; the green word vectors move through them). This round also settled the conceptual question of what blue and green actually mean.</p>
+<div class="grid big">
+<div class="tile winner"><img src="making-a-visual/s3-x01-core-galaxy.jpg" alt="x01 core galaxy" loading="lazy"><span class="tag">x01 core galaxy</span></div>
+<div class="tile"><img src="making-a-visual/s3-x02-words-forward.jpg" alt="x02 words forward" loading="lazy"><span class="tag">x02 words forward</span></div>
+<div class="tile"><img src="making-a-visual/s3-x03-weights-transform.jpg" alt="x03 weights transform" loading="lazy"><span class="tag">x03 weights transform</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">4</span>All the notes at once</h2>
+<p class="badges"><b>3 iterations</b> · 2 feedback turns</p>
+<p>Four notes applied together: a spherical galaxy densest behind the diagram, hover replaying a step exactly, a readable causal chain (pick a word, weights fire, weights light a region of word space, the region ties back to the word), and a slide-deck style scrubber added mid-round.</p>
+<div class="grid big">
+<div class="tile winner"><img src="making-a-visual/s4-y01.jpg" alt="y01 faithful heir" loading="lazy"><span class="tag">y01 faithful heir</span></div>
+<div class="tile"><img src="making-a-visual/s4-y02.jpg" alt="y02 causal theatre" loading="lazy"><span class="tag">y02 causal theatre</span></div>
+<div class="tile"><img src="making-a-visual/s4-y03.jpg" alt="y03 deep sphere" loading="lazy"><span class="tag">y03 deep sphere</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">5</span>Fix the hole</h2>
+<p class="badges"><b>2 iterations</b> · 1 feedback turn (an annotated screenshot), plus a short discussion</p>
+<p>A misunderstanding caught with a red circle drawn on a screenshot: the galaxy was masked to a ring around the diagram, when the densest region should sit directly behind it. Two fixes tried: dots showing through a semi-opaque box, and a solid box with dots dense up to its edges. The idle shimmer on the weights also went.</p>
+<div class="grid big">
+<div class="tile"><img src="making-a-visual/s5-z01-through-box.jpg" alt="z01 through box" loading="lazy"><span class="tag">z01 through box</span></div>
+<div class="tile winner"><img src="making-a-visual/s5-z02-solid-box.jpg" alt="z02 solid box" loading="lazy"><span class="tag">z02 solid box</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">6</span>Transport controls</h2>
+<p class="badges"><b>2 iterations</b> · 1 feedback turn</p>
+<p>Solid buttons everywhere, hover working on every word in the sentence (including ones not yet reached), sparkle instead of waves in the weights, and the word-labelled buttons replaced with a classic transport bar. The bolder take became the finished first visual.</p>
+<div class="grid big">
+<div class="tile"><img src="making-a-visual/s6-za01-transport.jpg" alt="za01 restrained" loading="lazy"><span class="tag">za01 restrained</span></div>
+<div class="tile winner"><img src="making-a-visual/s6-za02-transport-bold.jpg" alt="za02 bold, the final" loading="lazy"><span class="tag">za02 bold · the first finished visual</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">7</span>A second visual: side by side</h2>
+<p class="badges"><b>2 iterations</b> · 1 feedback turn (a voice note)</p>
+<p>A new idea from a voice note: the same question put to a coaxed LLM and to a decision model. The LLM types its JSON character by character, each character a full pass through the weights; the decision model fires once and stamps the whole answer. Two builds of the same spec.</p>
+<div class="grid big">
+<div class="tile"><img src="making-a-visual/s7-sb01.jpg" alt="sb01 restrained" loading="lazy"><span class="tag">sb01 restrained</span></div>
+<div class="tile winner"><img src="making-a-visual/s7-sb02.jpg" alt="sb02 bolder, the final" loading="lazy"><span class="tag">sb02 bolder · the second finished visual</span></div>
+</div>
+</div>
+
+<div class="step">
+<h2><span class="n">8</span>Five polish turns</h2>
+<p class="badges"><b>5 in-place refinements</b> · 5 feedback turns</p>
+<p>The winner then took five rounds of surgical notes, each a single edit: show the full input above each column so the two forms are directly comparable; dim the packaging so the shared data pairs up line by line (with hover showing each line's twin); crop every row to one line and move the probabilities into the JSON; let the LLM drift out of format with a red conversational coda ("Would you like me to explain more?"); and finally reorder the transport bar and box the probability fills so they read as proportions. The image under step 7 shows the end state; this is the version embedded in the article.</p>
+</div>
+
+<p class="foot">The point of showing all of this: the prose in my articles is hand-written, but the visuals are a genuine collaboration. I describe, AI builds, I look, I correct. Roughly 37 builds and 13 rounds of notes for two finished diagrams. More on the overall process in <a href="/how-i-use-ai-in-writing">How I Use AI in Writing</a>.</p>
+</div>
+</body>
+</html>
