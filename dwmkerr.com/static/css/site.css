@@ -321,3 +321,7 @@ footer.site-footer .copyright { margin-left: auto; }
   .book .links { margin-left: 0; }
   footer.site-footer .copyright { margin-left: 0; width: 100%; }
 }
+
+/* Recovered CodeProject articles: lead note between header and body */
+.recovered { margin: 1.5rem 0 2rem; padding: 0.75rem 1rem; border-left: 3px solid #ddd; color: #777; font-size: 0.9em; font-style: italic; }
+.recovered p { margin: 0; }

@@ -21,5 +21,5 @@ So I wrote FireKeys - a lightweight application that lets you assign hotkeys to 
 
 <a href="http://www.dwmkerr.com/wp-content/uploads/2013/03/FireKeysMain.jpg"><img src="images/FireKeysMain.jpg" alt="FireKeysMain" width="600" /></a>
 
-You can get the tool from the <a title="FireKeys" href="http://www.dwmkerr.com/firekeys/">FireKeys</a> page. There's an article on how it was developed on the CodeProject, <a href="http://www.codeproject.com/Articles/559500/FireKeys-Open-Programs-Folders-or-URLs-with-Hot-Ke">FireKeys - Open Programs, Folders and URLs with Hot Keys</a>.
+You can get the tool from the <a title="FireKeys" href="http://www.dwmkerr.com/firekeys/">FireKeys</a> page. There's an article on how it was developed on the CodeProject, <a href="/firekeys-open-programs-folders-or-urls-with-hot-keys/">FireKeys - Open Programs, Folders and URLs with Hot Keys</a>.
 

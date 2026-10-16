@@ -33,7 +33,7 @@ It's a nice project, you can check it out on GitHub:
 </tr>
 </tbody>
 </table>
-What's also cool about this project is that it's the first project that someone's told me about that uses <a title="SharpShell" href="https://sharpshell.codeplex.com/" target="_blank">SharpShell</a>. Many people have got in touch with me about SharpShell (in fact, <a title="SharpShell Context Menus on the CodeProject" href="http://www.codeproject.com/Articles/512956/NET-Shell-Extensions-Shell-Context-Menus" target="_blank">the SharpShell Context Menus article on the CodeProject</a> is very popular), but so far this is the first real-world project where the writer got in touch after the project is completed.
+What's also cool about this project is that it's the first project that someone's told me about that uses <a title="SharpShell" href="https://sharpshell.codeplex.com/" target="_blank">SharpShell</a>. Many people have got in touch with me about SharpShell (in fact, <a title="SharpShell Context Menus on the CodeProject" href="/net-shell-extensions-shell-context-menus/" target="_blank">the SharpShell Context Menus article on the CodeProject</a> is very popular), but so far this is the first real-world project where the writer got in touch after the project is completed.
 
 Thanks George, I look forward to seeing what else you're working on!
 

@@ -11,6 +11,11 @@
       {{ end }}
     </p>
   </header>
+  {{ with .Params.codeproject_id }}
+  <aside class="recovered">
+    <p>Originally published on <a href="{{ $.Params.codeproject_url }}">CodeProject</a> on {{ $.Date.Format "2 January 2006" }}{{ with $.Lastmod }}{{ if ne . $.Date }}, last updated {{ .Format "2 January 2006" }}{{ end }}{{ end }}. CodeProject went offline in 2026; this copy was recovered from the <a href="{{ $.Params.wayback_url }}">Wayback Machine</a> capture of {{ $.Params.wayback_date }}{{ if $.Params.original_backup }}, cross-checked against my own backup of the submitted HTML{{ end }}, and kept here for the record. Download links are dead; the code lives on <a href="https://github.com/dwmkerr">GitHub</a>. Raw captures and tooling: <a href="https://github.com/dwmkerr/public-archive">dwmkerr/public-archive</a>.</p>
+  </aside>
+  {{ end }}
   <div class="post-content">
     {{ .Content }}
   </div>

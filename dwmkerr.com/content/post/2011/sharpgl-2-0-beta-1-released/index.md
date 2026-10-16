@@ -29,7 +29,7 @@ title: SharpGL 2.0 Beta 1 Released
 <div>&nbsp;</div>
 <div>And here's a link to a new CodeProject article describing how to use SharpGL in a WPF application:</div>
 <div>&nbsp;</div>
-<div><a href="http://www.codeproject.com/KB/WPF/openglinwpf.aspx">http://www.codeproject.com/KB/WPF/openglinwpf.aspx</a></div>
+<div><a href="/using-opengl-in-a-wpf-application/">/using-opengl-in-a-wpf-application/</a></div>
 <div>&nbsp;</div>
 <div>Please try out SharpGL 2.0 Beta 1 and let me know what you think!</div>
 

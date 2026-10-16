@@ -23,7 +23,7 @@ It's not too shabby - syntax highlighting and a few options to see more detail. 
 
 Under the hood, Sil uses ildasm to disassemble the entire assembly, then parses it into a set of 'DisassembledEntity' objects (which can be DisassembedClass, DisassembedEnumeration and so on). A little bit of WPF for the UI and the great AvalonEdit control and that's all there is too it. As you might expect, the bulk of the complexity is in the code to parse the disassembly into logical entities.
 
-You can get the Sil installer from the <a title="Sil" href="http://www.dwmkerr.com/sil/">Sil page</a> on this site. You can also head to the CodeProject and take a look at the article I've just written '<a title="See the Intermediate Language for C# Code" href="http://www.codeproject.com/Articles/602648/See-the-Intermediate-Language-for-Csharp-Code">See the Intermediate Language for C# Code'</a>.
+You can get the Sil installer from the <a title="Sil" href="http://www.dwmkerr.com/sil/">Sil page</a> on this site. You can also head to the CodeProject and take a look at the article I've just written '<a title="See the Intermediate Language for C# Code" href="/see-the-intermediate-language-for-c-code/">See the Intermediate Language for C# Code'</a>.
 
 I think with this project, rather than using CodePlex (as I've done for Apex, SharpGL and some others) I'm going to go for GitHub to mix things up a bit. Watch this space for news on the source code going online - if you're keen for a look, it's also in the CodeProject article.
 
