@@ -95,6 +95,10 @@ I will also have my coding agents use Playwright to open the content in a browse
 
 After the refinements are done, I'll share the article. I use AI here quite a bit - generally to create something like a screenshot or social media image with some of the points, to have a better asset to share with. I keep the text I share on social media or technical forums short and hand-written but will often use an AI generated gif or something for the visual hook.
 
+If there is content that is AI generated that the reader might think I am presenting as hand-written, then I will be very clear as soon as possible. For example in the page I made showing the end to end process of creating a visual (which is basically a session log), I lead with:
+
+_FYI: I had Claude create this page for me based on the session history from a long conversation on decision models. The lead/summary for each section is generated. This page basically just exists to illustrate what the process can look like._
+
 ### That's It
 
 I have an ['editor'](https://github.com/dwmkerr/editor) project that I've built over time to de-noise AI text, but I use this for things like technical documentation (which I am happy to have produced by AI, as long as it is terse and clear).
