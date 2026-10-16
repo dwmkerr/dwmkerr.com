@@ -319,7 +319,11 @@ This is a fairly significant update. Images can be used in state, instructions o
 
 A box output can be used to describe part of an image. For example, you could use the model to say "find the hat".
 
-If there's interest, I'll publish a few working examples.
+Here's a quick test of both: classifying photos as coders or executives using a reference image for each, then boxing the logo on a hoodie. Click through for the full requests and responses:
+
+[![AI-generated test run - Jev classifying photos as coders or executives, and drawing a box around a logo](images/jev-image-tests.png)](/visuals/jev-image-tests.html)
+
+*Warning: this is an AI-generated test run, put together as a quick illustration. An AI assistant wrote the scripts, ran them against `jev-1.14.0` and built the output html.
 
 [^typesafe]: TypeSafe AI, a San Francisco startup founded by former OpenAI researcher Diogo Almeida, came out of stealth on 15 September 2026 with a $40M seed round led by DCVC.
 
