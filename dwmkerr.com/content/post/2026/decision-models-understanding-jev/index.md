@@ -24,7 +24,7 @@ I really recommend reading their [Release Announcement](https://typesafe.ai/blog
 I have tried to create a side-by-side visual comparison showing the fundamental differences between a regular large language model and a System 1 model. Over the course of this article these differences will be explained in detail:
 
 <div style="width:100vw;margin-left:calc(50% - 50vw);">
-  <iframe class="jev-embed" src="/visuals/llm-vs-decision-model.html" loading="lazy" title="An LLM and a decision model answering the same questions side by side" style="display:block;width:100%;height:1000px;border:0"></iframe>
+  <iframe class="jev-embed" src="../visuals/llm-vs-decision-model.html" loading="lazy" title="An LLM and a decision model answering the same questions side by side" style="display:block;width:100%;height:1000px;border:0"></iframe>
 </div>
 <script>
 window.addEventListener('message',function(e){
@@ -192,7 +192,7 @@ To recap, there are a couple of really important differences between regular LLM
 To illustrate, I have put together the visualisation below:
 
 <div style="width:100vw;margin-left:calc(50% - 50vw);">
-  <iframe class="jev-embed" src="/visuals/llm-vs-decision-model.html" loading="lazy" title="An LLM and a decision model answering the same questions side by side" style="display:block;width:100%;height:1000px;border:0"></iframe>
+  <iframe class="jev-embed" src="../visuals/llm-vs-decision-model.html" loading="lazy" title="An LLM and a decision model answering the same questions side by side" style="display:block;width:100%;height:1000px;border:0"></iframe>
 </div>
 
 1. On the left, we are trying to force a structured approach. Models are well-trained to handle this, but can make mistakes. Conversational models in particular are *trained to be conversational* and can be noisy. On the right, we are using native structured data.
@@ -321,7 +321,7 @@ A box output can be used to describe part of an image. For example, you could us
 
 Here's a quick test of both: classifying photos as coders or executives using a reference image for each, then boxing the logo on a hoodie. Click through for the full requests and responses:
 
-[![AI-generated test run - Jev classifying photos as coders or executives, and drawing a box around a logo](images/jev-image-tests.png)](/visuals/jev-image-tests.html)
+[![AI-generated test run - Jev classifying photos as coders or executives, and drawing a box around a logo](images/jev-image-tests.png)](../visuals/jev-image-tests.html)
 
 *Warning: this is an AI-generated test run, put together as a quick illustration. An AI assistant wrote the scripts, ran them against `jev-1.14.0` and built the output html.
 
