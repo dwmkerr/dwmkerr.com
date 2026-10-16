@@ -28,8 +28,7 @@ As a [consultant](https://linkedin.com/in/dwmkerr) a large part of my role also 
 
 The tldr is that I hand-write prose and use AI for learning, referencing, critiquing and visualisation. AI is almost frighteningly good at code, but can be truly terrible at prose[^editor], and most people don't need published AI output (if they want it, they can just ask AI), they are interested in human perspective or contextualisation. A fun example of how terrible AI output can be I put at the end of my conference presentation on AI and Bipolar disorder (where the AI suggested titles were so awful that I just had to include them at the end for fun):
 
-<!-- TODO: add &start=<seconds> for the final 'ai titles' slide -->
-<iframe width="560" height="315" src="https://www.youtube.com/embed/ACL7_EsfIio" frameborder="0" allowfullscreen></iframe>
+<iframe width="560" height="315" src="https://www.youtube.com/embed/ACL7_EsfIio?start=1435" frameborder="0" allowfullscreen></iframe>
 
 So even though I write prose almost entirely by hand, even some very short articles might have involved hours and hours of work with various models. This is how the process will typically look.
 
@@ -84,9 +83,11 @@ This tends to follow a 'Divergent then Convergent' process - start with many ide
 
 I will always create all of the text for visuals, as AI headings / descriptions / captions / whatever tend to not be very clear and use unnecessarily catchy idioms (and the text is as important as the image itself).
 
-### Stage 4: Refining
+### Stage 4: Editing
 
 At this point I'll read through the text and try to see if it makes sense. I'll ask multiple models to do the same and critique - for example, have I expressed something as a fact if it is really just an opinion.
+
+I will also have my coding agents use Playwright to open the content in a browser, take screenshots, check layout for mobile and so on.
 
 ### Stage 5: Publishing
 
