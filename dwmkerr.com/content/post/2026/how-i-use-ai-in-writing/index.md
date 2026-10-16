@@ -28,7 +28,9 @@ As a [consultant](https://linkedin.com/in/dwmkerr) a large part of my role also 
 
 The tldr is that I hand-write prose and use AI for learning, referencing, critiquing and visualisation. AI is almost frighteningly good at code, but can be truly terrible at prose[^editor], and most people don't need published AI output (if they want it, they can just ask AI), they are interested in human perspective or contextualisation. A fun example of how terrible AI output can be I put at the end of my conference presentation on AI and Bipolar disorder (where the AI suggested titles were so awful that I just had to include them at the end for fun):
 
-<iframe width="560" height="315" src="https://www.youtube.com/embed/ACL7_EsfIio?start=1435" frameborder="0" allowfullscreen></iframe>
+![The 'Awful words' slide: AI suggested talk titles so bad they became the closing joke](images/awful-ai-titles.png)
+
+*The titles AI suggested for the talk - [watch this part of the presentation](https://www.youtube.com/watch?v=ACL7_EsfIio&t=1435s).*
 
 So even though I write prose almost entirely by hand, even some very short articles might have involved hours and hours of work with various models. This is how the process will typically look.
 
