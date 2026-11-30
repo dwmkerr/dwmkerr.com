@@ -121,7 +121,7 @@ Here's the step by step visual again, with a short description below:
 6. **Transformer**: Back to the regular transformer, with attention and feed-forward layers. The byte model's weights carry the small adjustments from fine-tuning.
 7. **Output**: Olmo's output layer picks the next token. Bolmo's decoder writes the patch out one byte at a time and decides where it ends, then the transformer runs again. Here Olmo drops the "w"; Bolmo spells it correctly.
 
-Getting very hands on with code left me with a better sense of how LLMs work (and will be updating [LLMs Visualised](https://dwmkerr.github.io/llms-visualised/)).
+Getting very hands on with code left me with a better sense of how LLMs work (and will be updating [AI Visualised](https://dwmkerr.github.io/ai-visualised/)).
 
 The technique is cool, potentially applicable in other ways, and I'll shortly talk about the practical implications and whether you might want to investigate on your own or with your team. However, along the way I had a fun experience:
 
