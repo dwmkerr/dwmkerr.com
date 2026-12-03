@@ -61,9 +61,9 @@ First a brief review of what a regular large-language completion model like Chat
 
 There's an interactive visual that is super simplified on how an LLM works that I published here, you can click it to see the interactive version:
 
-[![What is a Large Language Model? - a walkthrough of my interactive guide, LLMs Visualised](images/llms-visualised.gif)](https://dwmkerr.github.io/llms-visualised/)
+[![What is a Large Language Model? - a walkthrough of my interactive guide, AI Visualised](images/llms-visualised.gif)](https://dwmkerr.github.io/ai-visualised/)
 
-*Words and concepts positioned by meaning - a frame from my interactive guide, [LLMs Visualised](https://github.com/dwmkerr/llms-visualised).*
+*Words and concepts positioned by meaning - a frame from my interactive guide, [AI Visualised](https://github.com/dwmkerr/ai-visualised).*
 
 Given input, an LLM provides the most statistically likely response based on how it is trained:
 
