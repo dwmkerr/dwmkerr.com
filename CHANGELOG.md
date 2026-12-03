@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4](https://github.com/dwmkerr/dwmkerr.com/compare/v0.9.3...v0.9.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* point LLMs Visualised links at the renamed AI Visualised site ([#109](https://github.com/dwmkerr/dwmkerr.com/issues/109)) ([62ee750](https://github.com/dwmkerr/dwmkerr.com/commit/62ee7509bf371ad8baff05762fc054c3159933de))
+
 ## [0.9.3](https://github.com/dwmkerr/dwmkerr.com/compare/v0.9.2...v0.9.3) (2026-11-28)
 
 
